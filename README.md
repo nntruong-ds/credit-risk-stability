@@ -1,0 +1,39 @@
+# credit-risk-stability
+
+Mô hình rủi ro tín dụng (PD) **ổn định theo thời gian** trên dữ liệu Kaggle
+[Home Credit – Credit Risk Model Stability](https://www.kaggle.com/competitions/home-credit-credit-risk-model-stability) (2024).
+
+> Đang xây dựng. Kết quả, hình và mục Hạn chế sẽ được cập nhật khi hoàn thành kiểm định OOT.
+
+## Nguyên tắc
+
+- Chia train / valid / OOT **theo tuần** (`WEEK_NUM`), không dùng random split.
+- Mọi quyết định (chọn biến, tham số, calibration, cut-off) chỉ dựa trên train + valid. OOT chỉ để đo, chạy đúng một lần.
+- Champion: scorecard (WoE + logistic). Challenger: LightGBM.
+
+## Chạy lại
+
+```bash
+make setup      # tạo .venv, cài đúng phiên bản trong requirements.txt
+make download   # cần ~/.kaggle/kaggle.json và đã Join cuộc thi trên Kaggle
+make data       # Bước 1: VIEW DuckDB + reports/table_summary.md
+make test
+```
+
+Dữ liệu Kaggle không nằm trong repo (`data/` bị `.gitignore`).
+
+## Tiến độ
+
+- [x] Bước 0 — Môi trường
+- [x] Bước 1 — Ingest bằng DuckDB
+- [ ] Bước 2 — EDA theo thời gian
+- [ ] Bước 3 — SQL feature engineering
+- [ ] Bước 4 — Chia theo thời gian + smoke test
+- [ ] Bước 5 — Leakage audit
+- [ ] Bước 6 — Scorecard
+- [ ] Bước 7 — LightGBM
+- [ ] Bước 8 — Calibration + cut-off theo lợi nhuận
+- [ ] Bước 9 — Kiểm định OOT
+- [ ] Bước 10 — Monitoring PSI/CSI
+- [ ] Bước 11 — API /score
+- [ ] Bước 12 — Model card

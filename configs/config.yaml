@@ -1,0 +1,56 @@
+seed: 42
+
+paths:
+  raw: data/raw/parquet_files/train
+  feature_definitions: data/raw/feature_definitions.csv
+  duckdb: data/interim/credit.duckdb
+  features: data/processed/features.parquet
+  reports: reports
+
+duckdb:
+  memory_limit: 6GB         # máy 15 GB RAM — chừa chỗ cho Python/LightGBM
+  threads: 8
+
+dev_sample_mod: 5           # dev trên 20% case_id (hash % 5 = 0); null khi chạy full
+
+split:
+  train_weeks: [0, 59]
+  valid_weeks: [60, 74]
+  oot_weeks: [75, 91]       # chỉ đọc trong `make oot`
+
+categorical:
+  min_count: 100
+
+scorecard:
+  prefilter_top_n: 100
+  iv_min: 0.02
+  iv_review: 0.5            # IV > 0.5 → kiểm tra rò rỉ
+  corr_max: 0.7
+  pdo: 20
+  base_score: 600
+  base_odds: 50
+
+lgbm:
+  learning_rate: 0.03
+  num_leaves: 64
+  min_child_samples: 200
+  early_stopping_rounds: 200
+  # KHÔNG đặt is_unbalance / scale_pos_weight
+
+economics:                  # GIẢ ĐỊNH — ghi nguồn từng thành phần trong README
+  margin_grid: [0.03, 0.05, 0.08, 0.10, 0.15, 0.20]
+  lgd_grid: [0.45, 0.55, 0.65, 0.75, 0.85]
+  base_margin: null         # điền sau khi tính có căn cứ
+  base_lgd: 0.65
+  approval_step: 0.01
+
+cutoff:                     # điền ở Bước 8, không sửa sau đó
+  scorecard_score: null
+  lgbm_pd: null
+
+evaluation:
+  bootstrap_iters: 500
+
+monitoring:
+  psi_warn: 0.10
+  psi_alert: 0.25

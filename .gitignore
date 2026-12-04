@@ -1,0 +1,16 @@
+# Dữ liệu Kaggle không được đưa lên GitHub (điều khoản cuộc thi + dung lượng)
+data/**
+!data/**/
+!data/**/.gitkeep
+
+# Model đã train: chỉ commit bảng điểm scorecard
+models/**
+!models/.gitkeep
+!models/scorecard_table.csv
+
+.venv/
+__pycache__/
+*.egg-info/
+.ipynb_checkpoints/
+.pytest_cache/
+kaggle.json
