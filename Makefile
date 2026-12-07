@@ -3,7 +3,7 @@ PY   := .venv/bin/python
 COMP := home-credit-credit-risk-model-stability
 RAW  := data/raw
 
-.PHONY: setup download data test
+.PHONY: setup download data features split smoke test
 
 ## Bước 0: tạo môi trường đúng phiên bản đã pin
 setup:
@@ -21,6 +21,18 @@ download:
 ## Bước 1: tạo VIEW DuckDB + bảng tóm tắt reports/table_summary.md
 data:
 	$(PY) -m crs.data.ingest
+
+## Bước 3: gộp bảng → data/processed/features.parquet (1 dòng / case_id)
+features:
+	$(PY) -m crs.features.build
+
+## Bước 4: chia train/valid/OOT theo tuần → splits.parquet + reports/split_summary.md
+split:
+	$(PY) -m crs.split
+
+## Bước 4: smoke test LightGBM mặc định → reports/smoke_report.md (chỉ để bắt lỗi pipeline)
+smoke: split
+	$(PY) -m crs.smoke
 
 test:
 	$(PY) -m pytest -q

@@ -17,6 +17,8 @@ Mô hình rủi ro tín dụng (PD) **ổn định theo thời gian** trên dữ
 make setup      # tạo .venv, cài đúng phiên bản trong requirements.txt
 make download   # cần ~/.kaggle/kaggle.json và đã Join cuộc thi trên Kaggle
 make data       # Bước 1: VIEW DuckDB + reports/table_summary.md
+make features   # Bước 3: data/processed/features.parquet, 1 dòng / case_id
+make smoke      # Bước 4: chia train/valid/OOT theo tuần + smoke test LightGBM
 make test
 ```
 
@@ -26,9 +28,9 @@ Dữ liệu Kaggle không nằm trong repo (`data/` bị `.gitignore`).
 
 - [x] Bước 0 — Môi trường
 - [x] Bước 1 — Ingest bằng DuckDB
-- [ ] Bước 2 — EDA theo thời gian
-- [ ] Bước 3 — SQL feature engineering
-- [ ] Bước 4 — Chia theo thời gian + smoke test
+- [x] Bước 2 — EDA theo thời gian
+- [x] Bước 3 — SQL feature engineering (depth 0 + 1; depth 2 chưa làm)
+- [x] Bước 4 — Chia theo thời gian (OOT khoá) + smoke test
 - [ ] Bước 5 — Leakage audit
 - [ ] Bước 6 — Scorecard
 - [ ] Bước 7 — LightGBM

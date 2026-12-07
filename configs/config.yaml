@@ -5,6 +5,7 @@ paths:
   feature_definitions: data/raw/feature_definitions.csv
   duckdb: data/interim/credit.duckdb
   features: data/processed/features.parquet
+  categorical_map: data/processed/categorical_map.json
   reports: reports
 
 duckdb:
@@ -17,6 +18,9 @@ split:
   train_weeks: [0, 59]
   valid_weeks: [60, 74]
   oot_weeks: [75, 91]       # chỉ đọc trong `make oot`
+
+features:
+  n_chunks: 16             # gộp depth 1 theo 16 lô case_id → vừa RAM 15 GB
 
 categorical:
   min_count: 100

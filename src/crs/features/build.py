@@ -1,0 +1,169 @@
+"""Bước 3 — gộp ~30 bảng thành bảng feature 1 dòng / case_id.
+
+Chạy:  python -m crs.features.build        (hoặc `make features`)
+Thứ tự:
+  1. sql/00_views.sql       — view trên parquet (như Bước 1, nhưng trong DuckDB in-memory)
+  2. sql/10_base_static.sql — depth 0: base + static_0 + static_cb_0
+  3. depth 1               — mỗi bảng GROUP BY case_id, hàm gộp chọn theo KIỂU cột (sinh SQL tự động)
+  4. ghép tất cả            — d0 LEFT JOIN từng bảng gộp
+  5. cột danh mục           — gộp nhóm hiếm (học trên train) → categorical.py
+Mỗi phần ghi ra parquet trung gian (data/interim/features/) rồi mới ghép: máy 15 GB RAM không
+chứa nổi mọi phép gộp cùng lúc.
+Đầu ra:
+  data/processed/features.parquet
+  sql/generated/*.sql       — đúng câu SQL đã chạy, để đọc lại / review
+"""
+from __future__ import annotations
+
+import json
+import shutil
+import time
+from pathlib import Path
+
+import duckdb
+
+from crs.config import ROOT, load_config
+from crs.data.ingest import render_views_sql
+from crs.features.categorical import apply_sql, learn_categories
+
+SQL_DIR = ROOT / "sql"
+GEN_DIR = SQL_DIR / "generated"
+
+# bảng depth 1 → tiền tố tên feature
+DEPTH1 = {
+    "applprev_1": "prev1",
+    "credit_bureau_a_1": "cba1",
+    "credit_bureau_b_1": "cbb1",
+    "person_1": "pers1",
+    "tax_registry_a_1": "taxa1",
+    "tax_registry_b_1": "taxb1",
+    "tax_registry_c_1": "taxc1",
+    "deposit_1": "dep1",
+    "debitcard_1": "card1",
+    "other_1": "oth1",
+}
+# cột không phải feature: dùng để nối bảng, chia tập, hoặc là nhãn
+META = ["case_id", "WEEK_NUM", "target", "date_decision"]
+NUMERIC = ("DOUBLE", "FLOAT", "BIGINT", "INTEGER", "SMALLINT", "TINYINT", "HUGEINT", "DECIMAL")
+
+
+def agg_exprs(con: duckdb.DuckDBPyConnection, table: str, prefix: str) -> list[str]:
+    """Danh sách biểu thức gộp cho một bảng depth 1, chọn theo kiểu dữ liệu của từng cột."""
+    exprs = [f'count(*) AS "{prefix}_n_rows"']
+    for name, typ, *_ in con.execute(f"DESCRIBE {table}").fetchall():
+        if name in ("case_id", "num_group1"):
+            continue
+        col = f't."{name}"'
+        if name.endswith("D") and typ == "VARCHAR":          # ngày → số ngày trước quyết định
+            days = f"(b.date_decision - TRY_CAST({col} AS DATE))"
+            exprs += [f'min({days}) AS "{prefix}_mindays_{name}"',   # sự kiện gần nhất
+                      f'max({days}) AS "{prefix}_maxdays_{name}"']   # sự kiện xa nhất
+        elif typ.startswith(NUMERIC):                           # số → lớn nhất, trung bình
+            exprs += [f'max({col}) AS "{prefix}_max_{name}"',
+                      f'avg({col}) AS "{prefix}_mean_{name}"']
+        elif typ == "BOOLEAN":                                  # đúng/sai → tỷ lệ đúng
+            exprs += [f'avg(CAST({col} AS INT)) AS "{prefix}_mean_{name}"']
+        else:                                                   # chữ (danh mục) → số giá trị khác nhau + bản ghi đầu
+            exprs += [f'count(DISTINCT {col}) AS "{prefix}_ndist_{name}"',
+                      f'arg_min({col}, t.num_group1) AS "{prefix}_first_{name}"']
+    return exprs
+
+
+def depth1_sql(con: duckdb.DuckDBPyConnection, table: str, prefix: str, where: str = "") -> str:
+    """Câu SELECT gộp một bảng depth 1 về 1 dòng / case_id.
+
+    JOIN với base (đã lấy mẫu) để: (1) có date_decision tính số ngày, (2) chỉ gộp hồ sơ trong mẫu.
+    `where` dùng để chỉ gộp một lô hồ sơ (xem build()).
+    """
+    body = ",\n           ".join(agg_exprs(con, table, prefix))
+    return f"""SELECT t.case_id,
+           {body}
+    FROM {table} t
+    JOIN (SELECT case_id, CAST(date_decision AS DATE) AS date_decision FROM base) b
+      ON b.case_id = t.case_id
+    {where}
+    GROUP BY t.case_id"""
+
+
+def join_sql(parts: dict[str, Path]) -> str:
+    """Ghép d0 với từng bảng gộp depth 1 (đọc từ parquet trung gian)."""
+    joins = "\n".join(f"    LEFT JOIN read_parquet('{path}') {name} USING (case_id)"
+                      for name, path in parts.items() if name != "d0")
+    return f"""SELECT *
+    FROM read_parquet('{parts["d0"]}') d0
+{joins}"""
+
+
+def copy(con: duckdb.DuckDBPyConnection, query: str, path: Path) -> None:
+    con.execute(f"COPY ({query}) TO '{path}' (FORMAT parquet)")
+
+
+def build(cfg: dict, gen_dir: Path = GEN_DIR) -> Path:
+    t0 = time.time()
+    interim = Path(cfg["paths"]["duckdb"]).parent / "features"   # parquet trung gian
+    shutil.rmtree(interim, ignore_errors=True)                    # xoá lô cũ, tránh ghép nhầm
+    interim.mkdir(parents=True)
+    gen_dir.mkdir(parents=True, exist_ok=True)
+
+    con = duckdb.connect()                     # in-memory: không khoá file credit.duckdb của notebook
+    con.execute(f"SET memory_limit = '{cfg['duckdb']['memory_limit']}'")
+    con.execute(f"SET threads = {int(cfg['duckdb']['threads'])}")
+    con.execute(f"SET temp_directory = '{interim / 'tmp'}'")       # thiếu RAM thì ghi tạm ra đĩa
+    con.execute("SET preserve_insertion_order = false")            # không cần giữ thứ tự dòng → đỡ RAM
+    con.execute(render_views_sql(cfg))
+
+    # 1) depth 0
+    con.execute((SQL_DIR / "10_base_static.sql").read_text(encoding="utf-8"))
+    parts = {"d0": interim / "d0.parquet"}
+    copy(con, "SELECT * FROM d0", parts["d0"])
+
+    # 2) depth 1: từng bảng, và trong mỗi bảng chia hồ sơ thành n_chunks lô theo case_id.
+    #    Mỗi lô gộp xong ghi ra một file parquet → RAM chỉ phải chứa phép gộp của 1/n_chunks hồ sơ.
+    k = int(cfg["features"]["n_chunks"])
+    generated = []
+    for table, prefix in DEPTH1.items():
+        generated.append(f"-- {table} → agg_{prefix}\n{depth1_sql(con, table, prefix)};\n")
+        folder = interim / f"agg_{prefix}"
+        folder.mkdir(exist_ok=True)
+        for i in range(k):
+            copy(con, depth1_sql(con, table, prefix, f"WHERE t.case_id % {k} = {i}"),
+                 folder / f"part_{i:02d}.parquet")
+        parts[prefix] = folder / "*.parquet"
+        print(f"  {table:<18} → agg_{prefix}: {time.time() - t0:.0f}s")
+    (gen_dir / "20_agg_depth1.sql").write_text("\n".join(generated), encoding="utf-8")
+
+    # 3) ghép tất cả → 1 dòng / case_id
+    raw = interim / "feat_raw.parquet"
+    (gen_dir / "90_feature_table.sql").write_text(
+        join_sql({k: v.name for k, v in parts.items()}) + ";\n", encoding="utf-8")
+    copy(con, join_sql(parts), raw)
+
+    # 4) cột chữ = biến danh mục → gộp nhóm hiếm (học trên train)
+    con.execute(f"CREATE OR REPLACE VIEW feat_raw AS SELECT * FROM read_parquet('{raw}')")
+    schema = con.execute("DESCRIBE feat_raw").fetchall()
+    cat_cols = [n for n, typ, *_ in schema if typ == "VARCHAR" and n not in META]
+    kept = learn_categories(con, "feat_raw", cat_cols, cfg["split"]["train_weeks"],
+                            cfg["categorical"]["min_count"])
+    select = [apply_sql(n, kept[n]) if n in kept else f'"{n}"' for n, *_ in schema]
+
+    out = Path(cfg["paths"]["features"])
+    out.parent.mkdir(parents=True, exist_ok=True)
+    copy(con, f"SELECT {', '.join(select)} FROM feat_raw ORDER BY case_id", out)
+    Path(cfg["paths"]["categorical_map"]).write_text(
+        json.dumps(kept, ensure_ascii=False, indent=1), encoding="utf-8")
+
+    n_rows, n_cases = con.execute(
+        f"SELECT count(*), count(DISTINCT case_id) FROM read_parquet('{out}')").fetchone()
+    n_feat = len(schema) - len(META)
+    print(f"{out.name}: {n_rows:,} dòng, {n_cases:,} case_id, {n_feat} feature "
+          f"({len(cat_cols)} danh mục), {out.stat().st_size / 1e6:.0f} MB, {time.time() - t0:.0f}s")
+    con.close()
+    return out
+
+
+def main() -> None:
+    build(load_config())
+
+
+if __name__ == "__main__":
+    main()
