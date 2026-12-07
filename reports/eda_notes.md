@@ -50,12 +50,12 @@ Mọi nguyên nhân ghi "giả thuyết" là suy luận từ thời điểm trù
 - **D** (ngày): **đổi thành số ngày so với `date_decision`** (Bước 3). Ngày tuyệt đối gắn với thời điểm, mô hình sẽ học "giai đoạn" thay vì "rủi ro". Lưu ý `date_decision` đang ở dạng chữ (VARCHAR), phải ép kiểu trước.
 - **M** (danh mục đã mã hoá): gộp nhóm hiếm thành OTHER, quy tắc học từ train.
 
-## 6. `static_cb_0` (dữ liệu tín dụng): nguồn dữ liệu đổi phiên bản (Hình 4)
+## 6. `static_cb_0` (dữ liệu tín dụng + thuế): nguồn dữ liệu đổi phiên bản (Hình 4)
 
 - 6/52 cột chênh > 30 điểm %.
 - Nguồn bắt đầu được nối từ đầu 2019: tuần 0 có 95% hồ sơ không có dòng nào trong bảng, tuần 1–4 còn 11–16%, từ tuần 5 gần như đủ. Tổng cộng 26.183 hồ sơ (bản full) không có dữ liệu tín dụng → Bước 3 dùng `LEFT JOIN` và thêm cờ `has_cb`.
-- **Kiểu D — đổi phiên bản cột:** cùng một chỉ tiêu lưu ở 3 cột theo 3 giai đoạn, đổi khoảng tuần 34–40 (09–10/2019) và tuần ~66 (04/2020). Ví dụ `responsedate_1012D` → `responsedate_4527233D` → `responsedate_4917613D`; tương tự với `pmtcount_*`, `pmtaverage_*`, `assignmentdate_*`.
-- Xử lý ở Bước 3: gộp mỗi bộ 3 cột thành 1 bằng `COALESCE(mới, giữa, cũ)`, sau khi kiểm tra cùng định nghĩa và cùng phân phối ở đoạn chồng lấn.
+- **Kiểu D — đổi phiên bản cột:** nhóm dữ liệu **cơ quan thuế** (nằm trong `static_cb_0`) lưu cùng một chỉ tiêu ở 3 cột theo 3 giai đoạn, đổi khoảng tuần 34–40 (09–10/2019) và tuần ~66 (04/2020). Ví dụ `responsedate_1012D` → `responsedate_4527233D` → `responsedate_4917613D`; tương tự với `pmtcount_*`, `pmtaverage_*`, `assignmentdate_*`. Định nghĩa trong `feature_definitions.csv` giống nhau.
+- Kiểm tra trước khi gộp (Bước 3): ở đoạn chồng lấn tuần 34–40, phiên bản 1 và 2 cho phân phối gần như nhau (`pmtcount` TB 5,77 vs 5,90; `pmtaverage` 9.553 vs 10.077). Phiên bản 3 không chồng lấn với phiên bản nào, và thang đo khác hẳn (`pmtcount` TB 13,1; `pmtaverage` 17.705) → **chỉ gộp phiên bản 1 + 2** bằng `COALESCE`, phiên bản 3 để riêng cho Bước 5 xem xét.
 - `birthdate_574D` mất từ tuần ~34 nhưng trùng thông tin với `dateofbirth_337D` (luôn có) → giữ một cột.
 
 ## 7. Theo tuần hay theo tháng (Hình 5)
@@ -69,7 +69,7 @@ Mọi nguyên nhân ghi "giả thuyết" là suy luận từ thời điểm trù
 |---|---|---|
 | `date_decision` dạng chữ; cột D là ngày tuyệt đối | ép kiểu ngày; đổi cột D thành số ngày | 3 |
 | 26 nghìn hồ sơ không có `static_cb_0` | `LEFT JOIN` + cờ `has_cb` | 3 |
-| Cột đổi phiên bản (kiểu D) | `COALESCE` các phiên bản | 3 |
+| Cột thuế đổi phiên bản (kiểu D) | `COALESCE` phiên bản 1 + 2; phiên bản 3 để riêng | 3, 5 |
 | Tỷ lệ vỡ nợ trôi 3 giai đoạn | chia theo tuần, không random split | 4 |
 | 16 cột missing trôi (A/B/C) + cờ `has_cb` | kiểm tra proxy thời gian, adversarial validation | 5 |
 | Tỷ lệ vỡ nợ ~3% | không class weight / oversampling | 7 |
