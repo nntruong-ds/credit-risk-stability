@@ -1,0 +1,5 @@
+Pha A chốt lúc 2026-12-08 02:58:46 — trước khi chạy Pha B (Pha B là lần đầu dùng nhãn)
+sha256 leakage_rules.yaml: 46b7b966ef9e62860d01c18687044f9ea268569d66980aea7ca7b6e7c2f11623
+sha256 audit_phase_a.csv: 2d5d7208364e0496217d43cd1e2c39ede0888b4b3785ad2f380353fb2ec457f8
+days_lastapplicationdate_877D → prev1_mindays_creationdate_885D: khớp 100.0% (đạt)
+days_lastrejectdate_50D → prev1_mindays_reject_creationdate_885D: khớp 100.0% (đạt)

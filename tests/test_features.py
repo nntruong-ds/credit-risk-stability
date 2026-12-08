@@ -68,3 +68,11 @@ def test_rare_categories_learned_on_train_only(feats):
     assert "late" not in vals                       # chỉ phổ biến ngoài train → vẫn OTHER
     kept = json.loads(open(cfg["paths"]["categorical_map"], encoding="utf-8").read())
     assert kept["cat_0M"] == ["common"]
+
+
+def test_point_in_time_filter_drops_future_records(feats):
+    df, _ = feats
+    has_prev = df["prev1_n_rows"].notna()
+    assert has_prev.any()
+    assert (df.loc[has_prev, "prev1_n_rows"] == 2).all()        # 3 dòng giả, 1 dòng tạo sau quyết định
+    assert (df["prev1_maxdays_creationdate_885D"].dropna() >= 0).all()

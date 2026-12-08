@@ -58,6 +58,10 @@ def cfg(tmp_path, monkeypatch):
         rows = " CROSS JOIN range(3) r(g0)" if depth >= 1 else ""
         rows += " CROSS JOIN range(2) r2(g1)" if depth == 2 else ""
         extra = CB_VERSIONED if name == "train_static_cb_0" else ""
+        if name.startswith("train_applprev_1"):   # bản ghi g0 = 2 tạo 5 ngày SAU quyết định → phải bị lọc
+            extra = (f", CASE WHEN g0 = 2 THEN {_date(f'({decision}) + INTERVAL 5 DAY')} "
+                     f"ELSE {_date(f'({decision}) - INTERVAL 10 DAY')} END AS creationdate_885D, "
+                     f"CASE WHEN g0 = 0 THEN 'D' ELSE 'K' END AS status_219L")
         con.execute(f"""
             COPY (SELECT range AS case_id{groups},
                          random() AS amount_{shard}A,

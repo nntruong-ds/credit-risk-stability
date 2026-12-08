@@ -76,11 +76,12 @@ SELECT t.case_id,
            count(DISTINCT t."status_219L") AS "prev1_ndist_status_219L",
            arg_min(t."status_219L", t.num_group1) AS "prev1_first_status_219L",
            max(t."tenor_203L") AS "prev1_max_tenor_203L",
-           avg(t."tenor_203L") AS "prev1_mean_tenor_203L"
+           avg(t."tenor_203L") AS "prev1_mean_tenor_203L",
+           min(b.date_decision - TRY_CAST(t.creationdate_885D AS DATE)) FILTER (WHERE t.status_219L = 'D') AS "prev1_mindays_reject_creationdate_885D"
     FROM applprev_1 t
     JOIN (SELECT case_id, CAST(date_decision AS DATE) AS date_decision FROM base) b
       ON b.case_id = t.case_id
-    
+    WHERE (TRY_CAST(t.creationdate_885D AS DATE) <= b.date_decision OR t.creationdate_885D IS NULL)
     GROUP BY t.case_id;
 
 -- credit_bureau_a_1 → agg_cba1

@@ -19,6 +19,7 @@ make download   # cần ~/.kaggle/kaggle.json và đã Join cuộc thi trên Kag
 make data       # Bước 1: VIEW DuckDB + reports/table_summary.md
 make features   # Bước 3: data/processed/features.parquet, 1 dòng / case_id
 make smoke      # Bước 4: chia train/valid/OOT theo tuần + smoke test LightGBM
+make audit      # Bước 5: leakage audit 2 pha (Pha A chốt quy tắc trước khi nhìn nhãn) → reports/feature_audit.csv
 make test
 ```
 
@@ -31,7 +32,7 @@ Dữ liệu Kaggle không nằm trong repo (`data/` bị `.gitignore`).
 - [x] Bước 2 — EDA theo thời gian
 - [x] Bước 3 — SQL feature engineering (depth 0 + 1; depth 2 chưa làm)
 - [x] Bước 4 — Chia theo thời gian (OOT khoá) + smoke test
-- [ ] Bước 5 — Leakage audit
+- [x] Bước 5 — Leakage audit (649 → 315 feature; quy tắc chốt trước khi nhìn nhãn, sha256 trong `reports/audit_freeze.txt`)
 - [ ] Bước 6 — Scorecard
 - [ ] Bước 7 — LightGBM
 - [ ] Bước 8 — Calibration + cut-off theo lợi nhuận

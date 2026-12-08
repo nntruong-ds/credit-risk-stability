@@ -44,6 +44,19 @@ DEPTH1 = {
 }
 # cột không phải feature: dùng để nối bảng, chia tập, hoặc là nhãn
 META = ["case_id", "WEEK_NUM", "target", "date_decision"]
+# Point-in-time (Bước 5): bỏ bản ghi được TẠO SAU ngày quyết định — lúc duyệt vay thật chưa thể biết.
+# applprev_1: 2,15% "hồ sơ cũ" có creationdate_885D > date_decision. NULL thì giữ (không biết ngày).
+ROW_FILTERS = {
+    "applprev_1": "(TRY_CAST(t.creationdate_885D AS DATE) <= b.date_decision OR t.creationdate_885D IS NULL)",
+}
+# Feature tính thêm (Bước 5): thay cho cột tóm tắt static_0 có giá trị sau quyết định.
+# "Số ngày từ lần bị từ chối gần nhất" tính lại từ hồ sơ cũ ĐÃ LỌC (status D ≈ bị từ chối, xem PHẦN A2).
+EXTRA_AGGS = {
+    "applprev_1": [
+        "min(b.date_decision - TRY_CAST(t.creationdate_885D AS DATE)) "
+        "FILTER (WHERE t.status_219L = 'D') AS \"prev1_mindays_reject_creationdate_885D\"",
+    ],
+}
 NUMERIC = ("DOUBLE", "FLOAT", "BIGINT", "INTEGER", "SMALLINT", "TINYINT", "HUGEINT", "DECIMAL")
 
 
@@ -66,16 +79,18 @@ def agg_exprs(con: duckdb.DuckDBPyConnection, table: str, prefix: str) -> list[s
         else:                                                   # chữ (danh mục) → số giá trị khác nhau + bản ghi đầu
             exprs += [f'count(DISTINCT {col}) AS "{prefix}_ndist_{name}"',
                       f'arg_min({col}, t.num_group1) AS "{prefix}_first_{name}"']
-    return exprs
+    return exprs + EXTRA_AGGS.get(table, [])
 
 
-def depth1_sql(con: duckdb.DuckDBPyConnection, table: str, prefix: str, where: str = "") -> str:
+def depth1_sql(con: duckdb.DuckDBPyConnection, table: str, prefix: str, chunk: str = "") -> str:
     """Câu SELECT gộp một bảng depth 1 về 1 dòng / case_id.
 
     JOIN với base (đã lấy mẫu) để: (1) có date_decision tính số ngày, (2) chỉ gộp hồ sơ trong mẫu.
-    `where` dùng để chỉ gộp một lô hồ sơ (xem build()).
+    `chunk` là điều kiện chọn một lô hồ sơ (xem build()); ROW_FILTERS áp thêm lọc point-in-time.
     """
     body = ",\n           ".join(agg_exprs(con, table, prefix))
+    conds = [c for c in (ROW_FILTERS.get(table), chunk) if c]
+    where = ("WHERE " + "\n      AND ".join(conds)) if conds else ""
     return f"""SELECT t.case_id,
            {body}
     FROM {table} t
@@ -126,7 +141,7 @@ def build(cfg: dict, gen_dir: Path = GEN_DIR) -> Path:
         folder = interim / f"agg_{prefix}"
         folder.mkdir(exist_ok=True)
         for i in range(k):
-            copy(con, depth1_sql(con, table, prefix, f"WHERE t.case_id % {k} = {i}"),
+            copy(con, depth1_sql(con, table, prefix, f"t.case_id % {k} = {i}"),
                  folder / f"part_{i:02d}.parquet")
         parts[prefix] = folder / "*.parquet"
         print(f"  {table:<18} → agg_{prefix}: {time.time() - t0:.0f}s")
