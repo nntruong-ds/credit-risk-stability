@@ -25,11 +25,23 @@ features:
 categorical:
   min_count: 100
 
-scorecard:
-  prefilter_top_n: 100
+scorecard:                  # Bước 6 — chốt sau thảo luận 3 vai + red team (PHẦN G)
+  # không lọc sơ bộ: binning 312 biến chỉ mất ~15 giây; smoke_importance đã nhiễm valid nên không dùng
+  min_bin_size: 0.05        # mỗi bin ≥ 5% hồ sơ
+  max_n_prebins: 20
+  monotonic_trend: auto_asc_desc   # WoE tăng hoặc giảm đều (mặc định "auto" cho phép hình đỉnh/đáy)
+  metric_missing: empirical # bin Missing nhận WoE theo bad rate thật (0 = coi thiếu dữ liệu là rủi ro trung bình)
+  n_jobs: 4
   iv_min: 0.02
   iv_review: 0.5            # IV > 0.5 → kiểm tra rò rỉ
-  corr_max: 0.7
+  stability_min_bad: 30     # so thứ tự bad rate chỉ trên bin có ≥ 30 ca vỡ nợ ở cả hai giai đoạn
+  stability_iv_ratio: 0.5   # IV(45–59) / IV(0–44) < 0,5 → loại
+  stability_psi_max: 0.25   # PSI phân bố bin 0–44 vs 45–59 > 0,25 → loại (thêm sau lỗi đổi bảng mã, decision log #19)
+  corr_max: 0.7             # tương quan trên WoE
+  forward_max_steps: 25
+  k_tolerance: 0.005        # chọn K nhỏ nhất có Gini kiểm ≥ đỉnh − 0,005
+  reason_min_loss: 5        # lý do từ chối chỉ tính biến mất ≥ 5 điểm (¼ PDO)
+  reason_reference: mean    # điểm mất so với điểm TRUNG BÌNH train (max làm 84% hồ sơ valid có cùng 2 lý do, xem PHẦN G)
   pdo: 20
   base_score: 600
   base_odds: 50

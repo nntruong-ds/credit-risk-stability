@@ -1,0 +1,55 @@
+{
+  "features": [
+    "avgdpdtolclosure24_3658938P",
+    "cba1_mean_dpdmax_139P",
+    "pers1_mindays_birth_259D",
+    "prev1_mindays_reject_creationdate_885D",
+    "cba1_maxdays_dateofcredstart_739D",
+    "pmtnum_254L",
+    "cba1_max_numberofcontrsvalue_358L",
+    "days90_310L",
+    "prev1_first_education_1138M",
+    "pers1_first_education_927M",
+    "numinstpaidearly3d_3546850L",
+    "maxdpdtolerance_374P",
+    "cba1_max_overdueamountmax2_14A",
+    "cba1_mean_totalamount_996A",
+    "pers1_first_incometype_1044T",
+    "pers1_first_relationshiptoclient_642T",
+    "prev1_mean_tenor_203L",
+    "education_1103M",
+    "maxdbddpdtollast12m_3658940P"
+  ],
+  "categorical": [
+    "education_1103M",
+    "prev1_first_education_1138M",
+    "pers1_first_education_927M",
+    "pers1_first_incometype_1044T",
+    "pers1_first_relationshiptoclient_642T"
+  ],
+  "scorecard_params": {
+    "min_bin_size": 0.05,
+    "max_n_prebins": 20,
+    "monotonic_trend": "auto_asc_desc",
+    "metric_missing": "empirical",
+    "n_jobs": 4,
+    "iv_min": 0.02,
+    "iv_review": 0.5,
+    "stability_min_bad": 30,
+    "stability_iv_ratio": 0.5,
+    "stability_psi_max": 0.25,
+    "corr_max": 0.7,
+    "forward_max_steps": 25,
+    "k_tolerance": 0.005,
+    "reason_min_loss": 5,
+    "reason_reference": "mean",
+    "pdo": 20,
+    "base_score": 600,
+    "base_odds": 50
+  },
+  "fit_weeks_final": [
+    0,
+    59
+  ],
+  "valid_flip_rule": "Spearman bad rate theo bin (bin ≥ stability_min_bad ca vỡ nợ ở cả hai bên) < 0; 1–2 biến đảo → bỏ, học lại 1 lần, ghi 'có dùng để chọn'; ≥ 3 biến → dừng, ghi Hạn chế"
+}

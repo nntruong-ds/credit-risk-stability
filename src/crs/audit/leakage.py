@@ -116,6 +116,24 @@ def manual_review(feats: list[str], path: Path = MANUAL_PATH) -> tuple[dict[str,
     return drop, cfg.get("watch", [])
 
 
+def policy_review(feats: list[str], path: Path = MANUAL_PATH) -> dict[str, str]:
+    """Thuộc tính được bảo vệ (mục policy trong manual_review.yaml): loại vì chính sách, không phải vì rò rỉ."""
+    cfg = yaml.safe_load(path.read_text(encoding="utf-8"))
+    return {c: d["reason"] for d in cfg.get("policy", []) for c in feats if d["pattern"] in c}
+
+
+def policy_cost(train: pd.DataFrame, base: list[str], dropped: list[str], seed: int, n_boot: int) -> dict:
+    """B5. Gini mất bao nhiêu khi bỏ thuộc tính được bảo vệ — cùng fold B3 (học tuần 0–44, chấm 45–59), không đọc valid."""
+    fit, test = train[train["WEEK_NUM"] <= 44], train[train["WEEK_NUM"] >= 45]
+    y = test["target"].to_numpy()
+    p = {}
+    for name, cols in (("with", base + dropped), ("without", base)):
+        m = lgb.LGBMClassifier(random_state=seed, verbose=-1).fit(fit[cols], fit["target"])
+        p[name] = m.predict_proba(test[cols])[:, 1]
+    d = paired_diff_ci(y, p["with"], p["without"], n=n_boot)
+    return {"gini_with": gini(y, p["with"]), "gini_without": gini(y, p["without"]), **d}
+
+
 def post_audit_smoke(train: pd.DataFrame, valid: pd.DataFrame, feats: list[str], seed: int, n_boot: int) -> dict:
     """B4. Chỉ báo cáo: cùng LightGBM mặc định như smoke Bước 4, nhưng trên bộ biến sau audit."""
     m = lgb.LGBMClassifier(random_state=seed, verbose=-1).fit(train[feats], train["target"])
@@ -124,8 +142,9 @@ def post_audit_smoke(train: pd.DataFrame, valid: pd.DataFrame, feats: list[str],
     return {"gini_train": gini(train["target"], pt), "gini_valid": gini(valid["target"], pv), "lo": lo, "hi": hi}
 
 
-def run(cfg: dict, n_boot: int = 1000) -> dict:
+def run(cfg: dict, n_boot: int | None = None) -> dict:
     set_seed(cfg["seed"])
+    n_boot = n_boot or cfg["evaluation"]["bootstrap_iters"]
     reports = Path(cfg["paths"]["reports"])
     a = pd.read_csv(reports / "audit_phase_a.csv")
     placeholder = a.loc[a["placeholder_to_nan"], "feature"].tolist()
@@ -141,13 +160,16 @@ def run(cfg: dict, n_boot: int = 1000) -> dict:
     manual, watch = manual_review(keep_a)
     keep_m = [c for c in keep_a if c not in manual]
     av_auc_after, _ = adversarial(train, keep_m, cfg["seed"])
+    policy = policy_review(keep_m)
+    keep_p = [c for c in keep_m if c not in policy]
+    b5 = policy_cost(train, keep_p, list(policy), cfg["seed"], n_boot)
 
-    final = keep_m + (geo if choice == "keep" else [])
+    final = keep_p + (geo if choice == "keep" else [])
     valid = apply_placeholder(load(cfg, "valid", columns=keep_a + geo), placeholder)
     if choice == "freq":                          # mã hoá bằng tần suất học trên toàn train
         for c in geo:
             train[c], valid[c] = frequency_encode(train[c], train[c], valid[c])
-        final = keep_m + geo
+        final = keep_p + geo
     b4 = post_audit_smoke(train, valid, final, cfg["seed"], n_boot)
 
     audit = (a.merge(b1, on="feature", how="left").merge(b2, on="feature", how="left"))
@@ -155,12 +177,14 @@ def run(cfg: dict, n_boot: int = 1000) -> dict:
                                np.where(audit["action_a"] == "geo_candidate", f"geo_{choice}", audit["action_a"]))
     audit.loc[audit["action"].eq("geo_freq"), "action"] = "keep_freq"
     audit.loc[audit["feature"].isin(manual), "action"] = "manual_drop"
-    audit["reason_manual"] = audit["feature"].map(manual)
+    audit.loc[audit["feature"].isin(policy), "action"] = "policy_drop"
+    audit["reason_manual"] = audit["feature"].map({**manual, **policy})
     audit.loc[audit["feature"].isin(watch), "watch_psi"] = True
     audit.to_csv(reports / "feature_audit.csv", index=False)
     b3.to_csv(reports / "geo_ablation.csv", index=False)
-    return {"audit": audit, "av_auc": av_auc, "av_auc_after": av_auc_after, "b3": b3, "b4": b4, "choice": choice,
-            "n_final": len(final), "placeholder": placeholder, "manual": manual}
+    return {"audit": audit, "av_auc": av_auc, "av_auc_after": av_auc_after, "b3": b3, "b4": b4, "b5": b5,
+            "choice": choice, "n_final": len(final), "placeholder": placeholder, "manual": manual, "policy": policy,
+            "n_boot": n_boot}
 
 
 def write_report(cfg: dict, res: dict) -> Path:
@@ -178,6 +202,8 @@ def write_report(cfg: dict, res: dict) -> Path:
     steps.append(("R7 dấu hiệu gian lận → tầng quy tắc", left))
     left -= len(res["manual"])
     steps.append(("B2 soi tay: đồng hồ lịch + R5 tính cả a55475b1 (manual_review.yaml)", left))
+    left -= len(res["policy"])
+    steps.append(("Chính sách: bỏ thuộc tính được bảo vệ (giới tính)", left))
     steps.append((f"B3 biến địa lý: {res['choice']}", res["n_final"]))
 
     flagged = a[a["auc_flag"].fillna(False)][["feature", "auc_train", "n_auc"]]
@@ -185,7 +211,8 @@ def write_report(cfg: dict, res: dict) -> Path:
     b3, b4 = res["b3"], res["b4"]
     lines = [
         "# Leakage audit (Bước 5)", "",
-        f"Chạy lúc {datetime.now():%Y-%m-%d %H:%M}. Mẫu dev 20%. Quy tắc: `configs/leakage_rules.yaml`.", "",
+        f"Chạy lúc {datetime.now():%Y-%m-%d %H:%M}. Mẫu dev 20%. Quy tắc: `configs/leakage_rules.yaml`. "
+        f"Bootstrap {res['n_boot']} lần.", "",
         "## Bằng chứng chốt quy tắc trước khi nhìn nhãn", "", "```", freeze, "```", "",
         "## Waterfall số feature", "", "| Sau quy tắc | Số feature |", "|---|---:|",
     ]
@@ -212,7 +239,13 @@ def write_report(cfg: dict, res: dict) -> Path:
               "## B4 — Smoke sau audit (chỉ báo cáo, không dùng để sửa quy tắc)", "",
               f"- {res['n_final']} feature · Gini train **{b4['gini_train']:.3f}** · Gini valid **{b4['gini_valid']:.3f}** "
               f"(CI {b4['lo']:.3f}–{b4['hi']:.3f}) · khoảng cách {b4['gini_train'] - b4['gini_valid']:.3f}",
-              "- So với smoke Bước 4 (648 feature): Gini train 0,894 · valid 0,638 (CI 0,615–0,661) · khoảng cách 0,256", ""]
+              "- So với smoke Bước 4 (648 feature): Gini train 0,894 · valid 0,638 (CI 0,615–0,661) · khoảng cách 0,256", "",
+              "## B5 — Chi phí của việc bỏ thuộc tính được bảo vệ (học tuần 0–44, chấm tuần 45–59; không đọc valid)", "",
+              "Bỏ: " + ", ".join(f"`{c}`" for c in res["policy"]) + " — lý do chính sách, không phải rò rỉ.", "",
+              f"- Gini có giới tính {res['b5']['gini_with']:.3f} · không có {res['b5']['gini_without']:.3f} · "
+              f"chênh {res['b5']['diff']:+.3f} (CI {res['b5']['lo']:+.3f}…{res['b5']['hi']:+.3f})",
+              "- Bỏ biến không có nghĩa là hết chênh lệch giữa các nhóm (biến khác có thể thay thế); "
+              "tỷ lệ duyệt và bad rate theo giới/tuổi được báo cáo ở Bước 9.", ""]
     path = reports / "leakage_report.md"
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
     return path

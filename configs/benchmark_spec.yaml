@@ -1,0 +1,17 @@
+# Bước 7 — so sánh 4 mô hình. Khoá (sha256) trước khi chấm valid. Chốt sau thảo luận 3 vai + red team (PHẦN H).
+windows:
+  fit: [0, 51]          # học để tìm số cây (early stopping)
+  early_stop: [52, 59]  # đuôi train — KHÔNG dùng valid cho early stopping
+  refit: [0, 59]        # học lại với số cây = round(best_iter × n(0–59) / n(0–51)) — cùng cửa sổ với scorecard
+common: {learning_rate: 0.03, early_stopping_rounds: 200, max_rounds: 5000, seed: 42, threads: 8}
+# Không subsample, không class weight (PD phải đúng nghĩa xác suất).
+lgbm: {num_leaves: 64, min_child_samples: 200}            # = config.lgbm
+xgb: {max_depth: 6, min_child_weight: 5, tree_method: hist, max_cat_to_onehot: 1}
+catboost: {depth: 6, l2_leaf_reg: 3}
+diagnostic: lgbm19      # LightGBM chỉ trên 19 biến scorecard — tách lợi do thuật toán vs do bộ biến; KHÔNG là ứng viên
+selection:
+  candidates: [lgbm, xgb, catboost]      # scorecard không là ứng viên (là champion)
+  order: [lgbm, xgb, catboost]           # đơn giản/nhanh trước; LightGBM có sẵn pred_contrib, đã có trong pipeline
+  rule: "chọn mô hình ĐẦU TIÊN theo order có Gini valid >= max(Gini 3 GBM) - margin"
+  margin: 0.01                            # theo ước lượng điểm; paired CI chỉ báo cáo (SE hiệu ~0,004 → CI sẽ loại oan)
+  benchmark_data: sample_20pct            # bản full chỉ học champion + challenger đã chọn, không chọn lại

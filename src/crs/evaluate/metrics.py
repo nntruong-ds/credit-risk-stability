@@ -39,7 +39,7 @@ def oe(y, p) -> float:
     return float(np.mean(y) / np.mean(p))
 
 
-def bootstrap_ci(y, p, metric=gini, n: int = 200, seed: int = 42, alpha: float = 0.05) -> tuple[float, float]:
+def bootstrap_ci(y, p, metric=gini, n: int = 500, seed: int = 42, alpha: float = 0.05) -> tuple[float, float]:
     """Khoảng tin cậy (1−alpha) của metric: rút lại có hoàn lại n lần."""
     y, p = np.asarray(y), np.asarray(p)
     rng = np.random.default_rng(seed)
@@ -48,7 +48,7 @@ def bootstrap_ci(y, p, metric=gini, n: int = 200, seed: int = 42, alpha: float =
     return float(lo), float(hi)
 
 
-def paired_diff_ci(y, p_a, p_b, metric=gini, n: int = 200, seed: int = 42) -> dict:
+def paired_diff_ci(y, p_a, p_b, metric=gini, n: int = 500, seed: int = 42) -> dict:
     """Chênh lệch metric(B) − metric(A) trên CÙNG các mẫu rút lại.
 
     Nếu khoảng tin cậy của chênh lệch chứa 0 → chưa đủ bằng chứng B khác A.
@@ -89,7 +89,7 @@ def month_of(df: pd.DataFrame) -> pd.Series:
     return pd.to_datetime(df["date_decision"]).dt.to_period("M").astype(str)
 
 
-def evaluate(df: pd.DataFrame, p, name: str = "", n_boot: int = 200) -> dict:
+def evaluate(df: pd.DataFrame, p, name: str = "", n_boot: int = 500) -> dict:
     """Bộ chỉ số đầy đủ cho một tập: Gini ± CI, KS, Brier, O/E, Gini theo tuần + tháng, gini_stability."""
     y = df["target"].to_numpy()
     lo, hi = bootstrap_ci(y, p, n=n_boot)

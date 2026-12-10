@@ -3,7 +3,7 @@ PY   := .venv/bin/python
 COMP := home-credit-credit-risk-model-stability
 RAW  := data/raw
 
-.PHONY: setup download data features split smoke audit-a audit test
+.PHONY: setup download data features split smoke audit-a audit scorecard benchmark-train benchmark test
 
 ## Bước 0: tạo môi trường đúng phiên bản đã pin
 setup:
@@ -41,6 +41,18 @@ audit-a:
 ## Bước 5 — Pha B: AUC đơn biến, adversarial, ablation địa lý, smoke sau audit → reports/leakage_report.md
 audit: audit-a
 	$(PY) -m crs.audit.leakage
+
+## Bước 6: scorecard champion (WoE + logistic) → reports/scorecard_report.md, scorecard_table.csv
+scorecard:
+	$(PY) -m crs.models.scorecard
+
+## Bước 7 — pha 1: học 4 mô hình (CHỈ train), rồi khoá spec + tiêu chí OOT + mô hình (sha256). ~30 phút (CatBoost chậm)
+benchmark-train:
+	$(PY) -m crs.models.benchmark train
+
+## Bước 7 — pha 2: kiểm hash rồi đọc valid ĐÚNG 1 LẦN → reports/benchmark_report.md, models/challenger.json
+benchmark:
+	$(PY) -m crs.models.benchmark score
 
 test:
 	$(PY) -m pytest -q

@@ -341,8 +341,8 @@ cba1_max_dpdmaxdateyear_896T,DOUBLE,,0.6007149174528302,,0.9472963303690076,0.16
 cba1_mean_dpdmaxdateyear_896T,DOUBLE,,0.6007149174528302,,0.9472963303690076,0.160072095597627,0.7872242347713805,,drop,R5 missing trôi 79%,False,False,,,,,,drop,
 cba1_ndist_financialinstitution_382M,BIGINT,,0.8946622772536688,,0.2631503628743739,0.0490477136612642,0.2141026492131097,,keep,,True,False,0.48839033707911816,218498.0,False,397331.59463119507,1.0,manual_drop,"R5 mở rộng: trường bureau A chưa điền (a55475b1) ở đầu train, nguồn bắt đầu điền từ ~tuần 20"
 cba1_first_financialinstitution_382M,VARCHAR,,0.8946622772536688,,0.2631503628743739,0.0490477136612642,0.2141026492131097,a55475b1,keep,,True,False,0.5738614281353734,130497.0,False,7.7278501987457275,146.0,manual_drop,"R5 mở rộng: trường bureau A chưa điền (a55475b1) ở đầu train, nguồn bắt đầu điền từ ~tuần 20"
-cba1_ndist_financialinstitution_591M,BIGINT,,0.8946622772536688,,0.2631503628743739,0.0490477136612642,0.2141026492131097,,keep,,True,False,0.49587961254227125,218498.0,False,46.00385093688965,91.0,keep,
-cba1_first_financialinstitution_591M,VARCHAR,,0.8946622772536688,,0.2631503628743739,0.0490477136612642,0.2141026492131097,P204_66_73,keep,,True,False,0.5635741250658226,119153.0,False,4.632479906082153,157.0,keep,
+cba1_ndist_financialinstitution_591M,BIGINT,,0.8946622772536688,,0.2631503628743739,0.0490477136612642,0.2141026492131097,,keep,,True,False,0.49587961254227125,218498.0,False,46.00385093688965,91.0,manual_drop,"đổi bảng mã: mã P204_66_73 (44% hồ sơ train) biến mất, mã mới b619fa46 xuất hiện từ ~tuần 52"
+cba1_first_financialinstitution_591M,VARCHAR,,0.8946622772536688,,0.2631503628743739,0.0490477136612642,0.2141026492131097,P204_66_73,keep,,True,False,0.5635741250658226,119153.0,False,4.632479906082153,157.0,manual_drop,"đổi bảng mã: mã P204_66_73 (44% hồ sơ train) biến mất, mã mới b619fa46 xuất hiện từ ~tuần 52"
 cba1_max_instlamount_768A,DOUBLE,,0.60249606918239,,0.490851477052029,0.3457892197212682,0.1450622573307608,,keep,,True,False,0.5603946788850762,147144.0,False,24.498429775238037,116.0,keep,
 cba1_mean_instlamount_768A,DOUBLE,,0.60249606918239,,0.490851477052029,0.3457892197212682,0.1450622573307608,,keep,,True,False,0.5663484887992059,147144.0,False,0.0,254.0,keep,
 cba1_max_instlamount_852A,DOUBLE,,0.230992859014675,,0.9818665031176532,0.6630524254207942,0.3188140776968589,,drop,R5 missing trôi 32%,False,False,,,,,,drop,
@@ -561,7 +561,7 @@ pers1_ndist_empladdr_zipcode_114M,BIGINT,,1.0,,0.0,0.0,0.0,,keep,,False,False,0.
 pers1_first_empladdr_zipcode_114M,VARCHAR,,1.0,,0.0,0.0,0.0,a55475b1,geo_candidate,R7 101 nhóm → ablation Pha B,False,True,0.5210112373390378,57429.0,False,,,geo_drop,
 pers1_ndist_familystate_447L,BIGINT,,1.0,,0.0,0.0,0.0,,keep,,False,False,0.5131223946953967,244224.0,False,2.8799500465393066,166.0,keep,
 pers1_first_familystate_447L,VARCHAR,,0.4870283018867924,,0.5447408770315854,0.4937413073713491,0.0509995696602362,MARRIED,keep,,False,False,0.5396544097394804,68404.0,False,32.60880923271179,99.0,keep,
-pers1_ndist_gender_992L,BIGINT,,1.0,,0.0,0.0,0.0,,keep,,False,False,0.501251758461746,244224.0,False,0.0,254.0,keep,
+pers1_ndist_gender_992L,BIGINT,,1.0,,0.0,0.0,0.0,,keep,,False,False,0.501251758461746,244224.0,False,0.0,254.0,policy_drop,thuộc tính được bảo vệ: giới tính
 pers1_first_gender_992L,VARCHAR,,0.0082506223794549,,0.9911274660124706,0.991782804916125,0.0006553389036544,F,drop,R4 độ phủ train 0.8%,False,False,,,,,,drop,
 pers1_ndist_housetype_905L,BIGINT,,1.0,,0.0,0.0,0.0,,keep,,False,False,,244224.0,False,0.0,254.0,keep,
 pers1_first_housetype_905L,VARCHAR,,0.0,,1.0,1.0,0.0,,drop,R4 độ phủ train 0.0%,False,False,,,,,,drop,
@@ -596,8 +596,8 @@ pers1_first_role_1084L,VARCHAR,,1.0,,0.0,0.0,0.0,CL,keep,,False,False,0.50865227
 pers1_ndist_role_993L,BIGINT,,1.0,,0.0,0.0,0.0,,keep,,False,False,0.5012509612384849,244224.0,False,0.0,254.0,keep,
 pers1_first_role_993L,VARCHAR,,0.0082506223794549,,0.9911274660124706,0.991782804916125,0.0006553389036544,FULL,drop,R4 độ phủ train 0.8%,False,False,,,,,,drop,
 pers1_mean_safeguarantyflag_411L,DOUBLE,,1.0,,0.0,0.0,0.0,,keep,,False,False,,244224.0,False,0.0,254.0,keep,
-pers1_ndist_sex_738L,BIGINT,,1.0,,0.0,0.0,0.0,,keep,,False,False,,244224.0,False,0.0,254.0,keep,
-pers1_first_sex_738L,VARCHAR,,1.0,,0.0,0.0,0.0,F,keep,,False,False,0.5452739636820464,137737.0,False,63.58785057067871,80.0,keep,
+pers1_ndist_sex_738L,BIGINT,,1.0,,0.0,0.0,0.0,,keep,,False,False,,244224.0,False,0.0,254.0,policy_drop,thuộc tính được bảo vệ: giới tính
+pers1_first_sex_738L,VARCHAR,,1.0,,0.0,0.0,0.0,F,keep,,False,False,0.5452739636820464,137737.0,False,63.58785057067871,80.0,policy_drop,thuộc tính được bảo vệ: giới tính
 pers1_ndist_type_25L,BIGINT,,1.0,,0.0,0.0,0.0,,keep,,False,False,0.5105556260520983,244224.0,False,28.35489058494568,107.0,keep,
 pers1_first_type_25L,VARCHAR,,1.0,,0.0,0.0,0.0,PRIMARY_MOBILE,keep,,False,False,0.5028031996385767,137737.0,False,3.206929922103882,165.0,keep,
 taxa1_n_rows,BIGINT,,0.3283665814989517,,1.0,0.3136868099117255,0.6863131900882745,,drop,R5 missing trôi 69%,False,False,,,,,,drop,

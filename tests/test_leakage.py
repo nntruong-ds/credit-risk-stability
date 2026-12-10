@@ -22,3 +22,9 @@ def test_placeholder_becomes_nan():
     df = pd.DataFrame({"x": pd.Categorical(["a55475b1", "k", None])})
     out = apply_placeholder(df, ["x"])
     assert out["x"].isna().sum() == 2 and "a55475b1" not in out["x"].cat.categories
+
+
+def test_policy_review_drops_gender_only():
+    from crs.audit.leakage import policy_review
+    feats = ["pers1_first_sex_738L", "pers1_ndist_gender_992L", "pers1_first_maritalst_703L", "age_years"]
+    assert set(policy_review(feats)) == {"pers1_first_sex_738L", "pers1_ndist_gender_992L"}

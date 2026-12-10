@@ -1,0 +1,311 @@
+feature,stage,reason
+lastapprcommoditytypec_5251766M,độ phủ,chỉ 0.0% hồ sơ tuần 0–44 có dữ liệu thật
+lastrejectcommodtypec_5251769M,độ phủ,chỉ 0.0% hồ sơ tuần 0–44 có dữ liệu thật
+maxannuity_4075009A,độ phủ,chỉ 4.9% hồ sơ tuần 0–44 có dữ liệu thật
+prev1_max_credacc_credlmt_575A,iv,IV 0.020 < 0.02
+lastapprcommoditycat_1041M,iv,IV 0.019 < 0.02
+prev1_mean_mainoccupationinc_437A,iv,IV 0.019 < 0.02
+cba1_mean_nominalrate_281L,iv,IV 0.019 < 0.02
+prev1_mean_credamount_590A,iv,IV 0.019 < 0.02
+maininc_215A,iv,IV 0.019 < 0.02
+opencred_647L,iv,IV 0.019 < 0.02
+mastercontrexist_109L,iv,IV 0.019 < 0.02
+mastercontrelectronic_519L,iv,IV 0.019 < 0.02
+prev1_ndist_status_219L,iv,IV 0.018 < 0.02
+cba1_maxdays_dateofcredend_289D,iv,IV 0.018 < 0.02
+prev1_first_familystate_726L,iv,IV 0.018 < 0.02
+avginstallast24m_3658937A,iv,IV 0.018 < 0.02
+pers1_n_rows,iv,IV 0.018 < 0.02
+pers1_max_persontype_792L,iv,IV 0.018 < 0.02
+pers1_max_persontype_1072L,iv,IV 0.018 < 0.02
+prev1_ndist_education_1138M,iv,IV 0.018 < 0.02
+typesuite_864L,iv,IV 0.017 < 0.02
+prev1_mean_revolvingaccount_394A,iv,IV 0.017 < 0.02
+prev1_max_mainoccupationinc_437A,iv,IV 0.017 < 0.02
+prev1_ndist_familystate_726L,iv,IV 0.017 < 0.02
+prev1_mean_isbidproduct_390L,iv,IV 0.017 < 0.02
+prev1_max_actualdpd_943P,iv,IV 0.017 < 0.02
+prev1_mean_actualdpd_943P,iv,IV 0.017 < 0.02
+prev1_first_profession_152M,iv,IV 0.017 < 0.02
+prev1_ndist_profession_152M,iv,IV 0.017 < 0.02
+secondquarter_766L,iv,IV 0.016 < 0.02
+prev1_max_revolvingaccount_394A,iv,IV 0.016 < 0.02
+lastapprcredamount_781A,iv,IV 0.015 < 0.02
+prev1_mean_credacc_transactions_402L,iv,IV 0.015 < 0.02
+prev1_max_credacc_transactions_402L,iv,IV 0.015 < 0.02
+prev1_mean_credacc_maxhisbal_375A,iv,IV 0.015 < 0.02
+prev1_max_credacc_maxhisbal_375A,iv,IV 0.015 < 0.02
+prev1_max_credacc_minhisbal_90A,iv,IV 0.015 < 0.02
+prev1_mean_credacc_minhisbal_90A,iv,IV 0.015 < 0.02
+pers1_mean_persontype_1072L,iv,IV 0.015 < 0.02
+days_firstdatedue_489D,iv,IV 0.014 < 0.02
+disbursedcredamount_1113A,iv,IV 0.014 < 0.02
+cba1_max_totaloutstanddebtvalue_39A,iv,IV 0.013 < 0.02
+cba1_mean_annualeffectiverate_199L,iv,IV 0.013 < 0.02
+commnoinclast6m_3546845L,iv,IV 0.013 < 0.02
+prev1_maxdays_approvaldate_319D,iv,IV 0.013 < 0.02
+cba1_mean_debtoutstand_525A,iv,IV 0.013 < 0.02
+cba1_max_debtoutstand_525A,iv,IV 0.013 < 0.02
+prev1_maxdays_dateactivated_425D,iv,IV 0.013 < 0.02
+pers1_first_language1_981M,iv,IV 0.012 < 0.02
+price_1097A,iv,IV 0.012 < 0.02
+cba1_mindays_dateofcredend_289D,iv,IV 0.012 < 0.02
+cba1_max_annualeffectiverate_199L,iv,IV 0.012 < 0.02
+cba1_first_subjectrole_93M,iv,IV 0.012 < 0.02
+cba1_mean_numberofoutstandinstls_59L,iv,IV 0.012 < 0.02
+cba1_ndist_subjectrole_93M,iv,IV 0.012 < 0.02
+cba1_mean_totaloutstanddebtvalue_39A,iv,IV 0.011 < 0.02
+cntincpaycont9m_3716944L,iv,IV 0.011 < 0.02
+credamount_770A,iv,IV 0.011 < 0.02
+pers1_first_role_1084L,iv,IV 0.011 < 0.02
+thirdquarter_1082L,iv,IV 0.010 < 0.02
+prev1_mean_currdebt_94A,iv,IV 0.010 < 0.02
+prev1_mean_outstandingdebt_522A,iv,IV 0.010 < 0.02
+cba1_max_numberofoutstandinstls_59L,iv,IV 0.010 < 0.02
+pers1_max_personindex_1023L,iv,IV 0.010 < 0.02
+pers1_mean_personindex_1023L,iv,IV 0.010 < 0.02
+numinstunpaidmax_3546851L,iv,IV 0.010 < 0.02
+numinsttopaygr_769L,iv,IV 0.009 < 0.02
+avglnamtstart24m_4525187A,iv,IV 0.009 < 0.02
+maritalst_385M,iv,IV 0.009 < 0.02
+fourthquarter_440L,iv,IV 0.009 < 0.02
+cba1_max_totaldebtoverduevalue_718A,iv,IV 0.009 < 0.02
+cba1_mean_totaloutstanddebtvalue_668A,iv,IV 0.009 < 0.02
+cba1_mean_totaldebtoverduevalue_718A,iv,IV 0.009 < 0.02
+cba1_max_totaloutstanddebtvalue_668A,iv,IV 0.009 < 0.02
+pers1_ndist_relationshiptoclient_415T,iv,IV 0.008 < 0.02
+pers1_ndist_relationshiptoclient_642T,iv,IV 0.008 < 0.02
+pers1_mean_remitter_829L,iv,IV 0.008 < 0.02
+pers1_ndist_education_927M,iv,IV 0.007 < 0.02
+cba1_first_classificationofcontr_13M,iv,IV 0.007 < 0.02
+inittransactionamount_650A,iv,IV 0.007 < 0.02
+cba1_max_monthlyinstlamount_332A,iv,IV 0.006 < 0.02
+currdebt_22A,iv,IV 0.006 < 0.02
+totaldebt_9A,iv,IV 0.006 < 0.02
+numinstls_657L,iv,IV 0.006 < 0.02
+sumoutstandtotal_3546847A,iv,IV 0.006 < 0.02
+pers1_ndist_familystate_447L,iv,IV 0.006 < 0.02
+equalitydataagreement_891L,iv,IV 0.005 < 0.02
+prev1_max_outstandingdebt_522A,iv,IV 0.005 < 0.02
+prev1_max_currdebt_94A,iv,IV 0.004 < 0.02
+cba1_mean_monthlyinstlamount_332A,iv,IV 0.004 < 0.02
+annuity_780A,iv,IV 0.004 < 0.02
+card1_n_rows,iv,IV 0.004 < 0.02
+cba1_mean_periodicityofpmts_837L,iv,IV 0.004 < 0.02
+cba1_max_periodicityofpmts_837L,iv,IV 0.004 < 0.02
+cba1_first_purposeofcred_426M,iv,IV 0.004 < 0.02
+card1_mindays_openingdate_857D,iv,IV 0.004 < 0.02
+card1_maxdays_openingdate_857D,iv,IV 0.004 < 0.02
+dep1_max_amount_416A,iv,IV 0.004 < 0.02
+dep1_n_rows,iv,IV 0.004 < 0.02
+dep1_maxdays_openingdate_313D,iv,IV 0.004 < 0.02
+dep1_mean_amount_416A,iv,IV 0.004 < 0.02
+dep1_mindays_openingdate_313D,iv,IV 0.004 < 0.02
+cba1_first_subjectrole_182M,iv,IV 0.003 < 0.02
+cba1_ndist_subjectrole_182M,iv,IV 0.003 < 0.02
+cba1_ndist_purposeofcred_426M,iv,IV 0.003 < 0.02
+cba1_ndist_classificationofcontr_13M,iv,IV 0.003 < 0.02
+cba1_ndist_contractst_545M,iv,IV 0.003 < 0.02
+downpmt_116A,iv,IV 0.003 < 0.02
+pers1_ndist_type_25L,iv,IV 0.003 < 0.02
+pers1_ndist_registaddr_district_1083M,iv,IV 0.003 < 0.02
+pers1_ndist_contaddr_district_15M,iv,IV 0.003 < 0.02
+pers1_ndist_registaddr_zipcode_184M,iv,IV 0.003 < 0.02
+pers1_ndist_language1_981M,iv,IV 0.003 < 0.02
+pers1_ndist_contaddr_zipcode_807M,iv,IV 0.003 < 0.02
+cba1_mean_numberofcontrsvalue_258L,iv,IV 0.003 < 0.02
+cba1_max_numberofcontrsvalue_258L,iv,IV 0.003 < 0.02
+cba1_max_totaldebtoverduevalue_178A,iv,IV 0.002 < 0.02
+cba1_mean_totaldebtoverduevalue_178A,iv,IV 0.002 < 0.02
+cba1_mean_overdueamount_659A,iv,IV 0.002 < 0.02
+cba1_max_overdueamount_659A,iv,IV 0.002 < 0.02
+cba1_mean_numberofoverdueinstls_725L,iv,IV 0.002 < 0.02
+cba1_max_numberofoverdueinstls_725L,iv,IV 0.002 < 0.02
+numactiverelcontr_750L,iv,IV 0.002 < 0.02
+actualdpdtolerance_344P,iv,IV 0.002 < 0.02
+numactivecredschannel_414L,iv,IV 0.002 < 0.02
+posfpd30lastmonth_3976960P,iv,IV 0.001 < 0.02
+prev1_mean_isdebitcard_527L,iv,IV 0.001 < 0.02
+annuitynextmonth_57A,iv,IV 0.001 < 0.02
+disbursementtype_67L,iv,IV 0.001 < 0.02
+inittransactioncode_186L,iv,IV 0.001 < 0.02
+pers1_mean_mainoccupationinc_384A,iv,IV 0.001 < 0.02
+pers1_max_mainoccupationinc_384A,iv,IV 0.001 < 0.02
+cba1_mean_debtoverdue_47A,iv,IV 0.001 < 0.02
+cba1_max_debtoverdue_47A,iv,IV 0.001 < 0.02
+prev1_max_byoccupationinc_3656910L,iv,IV 0.000 < 0.02
+prev1_mean_byoccupationinc_3656910L,iv,IV 0.000 < 0.02
+credtype_322L,iv,IV 0.000 < 0.02
+cba1_ndist_description_351M,iv,IV 0.000 < 0.02
+cba1_first_description_351M,iv,IV 0.000 < 0.02
+prev1_max_childnum_21L,iv,IV 0.000 < 0.02
+prev1_mean_childnum_21L,iv,IV 0.000 < 0.02
+description_5085714M,iv,IV 0.000 < 0.02
+education_88M,iv,IV 0.000 < 0.02
+maritalst_893M,iv,IV 0.000 < 0.02
+isdebitcard_729L,iv,IV 0.000 < 0.02
+cardtype_51L,iv,IV 0.000 < 0.02
+numactivecreds_622L,iv,IV 0.000 < 0.02
+posfpd10lastmonth_333P,iv,IV 0.000 < 0.02
+isbidproduct_1095L,iv,IV 0.000 < 0.02
+posfstqpd30lastmonth_3976962P,iv,IV 0.000 < 0.02
+paytype_783L,iv,IV 0.000 < 0.02
+paytype1st_925L,iv,IV 0.000 < 0.02
+twobodfilling_608L,iv,IV 0.000 < 0.02
+pers1_mean_contaddr_smempladdr_334L,iv,IV 0.000 < 0.02
+pers1_mean_contaddr_matchlist_1032L,iv,IV 0.000 < 0.02
+pers1_first_type_25L,iv,IV 0.000 < 0.02
+numpmtchanneldd_318L,iv,IV 0.000 < 0.02
+has_cb,iv,IV 0.000 < 0.02
+pers1_ndist_role_993L,iv,IV 0.000 < 0.02
+pers1_mean_safeguarantyflag_411L,iv,IV 0.000 < 0.02
+numnotactivated_1143L,iv,IV 0.000 < 0.02
+currdebtcredtyperange_828A,iv,IV 0.000 < 0.02
+deferredmnthsnum_166L,iv,IV 0.000 < 0.02
+pers1_ndist_incometype_1044T,iv,IV 0.000 < 0.02
+pers1_ndist_housingtype_772L,iv,IV 0.000 < 0.02
+pers1_ndist_housetype_905L,iv,IV 0.000 < 0.02
+pers1_ndist_maritalst_703L,iv,IV 0.000 < 0.02
+taxv12_pmtcount_L,ổn định,IV tụt từ 0.043 xuống 0.016
+lastrejectcommoditycat_161M,ổn định,IV tụt từ 0.039 xuống 0.009
+pers1_first_empl_employedtotal_800L,ổn định,IV tụt từ 0.033 xuống 0.015
+cba1_n_rows,ổn định,"phân bố bin dịch mạnh, PSI 0.73"
+pers1_first_familystate_447L,ổn định,IV tụt từ 0.029 xuống 0.014
+pers1_first_empl_industry_691L,ổn định,IV tụt từ 0.029 xuống 0.011
+totalsettled_863A,ổn định,IV tụt từ 0.027 xuống 0.009
+maxinstallast24m_3658928A,ổn định,IV tụt từ 0.027 xuống 0.007
+pers1_ndist_role_1084L,ổn định,IV tụt từ 0.023 xuống 0.010
+pers1_ndist_empl_industry_691L,ổn định,IV tụt từ 0.022 xuống 0.003
+pers1_ndist_empladdr_zipcode_114M,ổn định,IV tụt từ 0.021 xuống 0.002
+pers1_ndist_empladdr_district_926M,ổn định,IV tụt từ 0.021 xuống 0.002
+pers1_ndist_empl_employedtotal_800L,ổn định,IV tụt từ 0.021 xuống 0.002
+cba1_max_dpdmax_139P,tương quan,tương quan WoE 0.96 với cba1_mean_dpdmax_139P
+pctinstlsallpaidlate1d_3546856L,tương quan,tương quan WoE 0.72 với avgdpdtolclosure24_3658938P
+cba1_mean_numberofoverdueinstlmax_1039L,tương quan,tương quan WoE 0.82 với cba1_mean_dpdmax_139P
+cba1_mean_overdueamountmax_155A,tương quan,tương quan WoE 0.82 với cba1_mean_dpdmax_139P
+cba1_max_overdueamountmax_155A,tương quan,tương quan WoE 0.79 với cba1_mean_dpdmax_139P
+cba1_max_numberofoverdueinstlmax_1039L,tương quan,tương quan WoE 0.80 với cba1_mean_dpdmax_139P
+pctinstlsallpaidlate4d_3546849L,tương quan,tương quan WoE 0.71 với avgdpdtolclosure24_3658938P
+cba1_mean_overdueamountmax2_14A,tương quan,tương quan WoE 0.71 với cba1_mean_dpdmax_139P
+daysoverduetolerancedd_3976961L,tương quan,tương quan WoE 0.71 với pctinstlsallpaidlate6d_3546844L
+prev1_max_maxdpdtolerance_577P,tương quan,tương quan WoE 0.93 với prev1_mean_maxdpdtolerance_577P
+pctinstlsallpaidlat10d_839L,tương quan,tương quan WoE 0.94 với pctinstlsallpaidlate6d_3546844L
+numinstlswithdpd10_728L,tương quan,tương quan WoE 0.73 với pctinstlsallpaidlate6d_3546844L
+maxdpdlast12m_727P,tương quan,tương quan WoE 0.75 với maxdbddpdtollast12m_3658940P
+maxdpdlast9m_1059P,tương quan,tương quan WoE 0.71 với maxdpdlast24m_143P
+maxdpdfrom6mto36m_3546853P,tương quan,tương quan WoE 0.80 với maxdpdlast24m_143P
+lastrejectreason_759M,tương quan,tương quan WoE 0.85 với prev1_mindays_reject_creationdate_885D
+avgmaxdpdlast9m_3716943P,tương quan,tương quan WoE 0.71 với maxdbddpdtollast12m_3658940P
+lastcancelreason_561M,tương quan,tương quan WoE 0.80 với lastst_736L
+prev1_first_status_219L,tương quan,tương quan WoE 0.71 với prev1_mindays_reject_creationdate_885D
+numrejects9m_859L,tương quan,tương quan WoE 0.75 với prev1_mindays_reject_creationdate_885D
+prev1_first_cancelreason_3545846M,tương quan,tương quan WoE 0.71 với prev1_mindays_reject_creationdate_885D
+lastrejectreasonclient_4145040M,tương quan,tương quan WoE 0.81 với prev1_mindays_reject_creationdate_885D
+numinstlallpaidearly3d_817L,tương quan,tương quan WoE 0.97 với numinstpaidearly3d_3546850L
+maxdpdlast3m_392P,tương quan,tương quan WoE 0.77 với maxdpdlast6m_474P
+numinstlsallpaid_934L,tương quan,tương quan WoE 0.85 với numinstpaidearly3d_3546850L
+pers1_maxdays_birth_259D,tương quan,tương quan WoE 1.00 với pers1_mindays_birth_259D
+prev1_first_rejectreasonclient_4145042M,tương quan,tương quan WoE 0.71 với lastst_736L
+lastrejectcredamount_222A,tương quan,tương quan WoE 0.79 với prev1_mindays_reject_creationdate_885D
+days120_123L,tương quan,tương quan WoE 0.90 với days90_310L
+prev1_first_rejectreason_755M,tương quan,tương quan WoE 0.70 với prev1_mindays_reject_creationdate_885D
+numinstpaidearly_338L,tương quan,tương quan WoE 0.92 với numinstpaidearly3d_3546850L
+prev1_ndist_rejectreason_755M,tương quan,tương quan WoE 0.81 với prev1_mindays_reject_creationdate_885D
+days180_256L,tương quan,tương quan WoE 0.80 với days90_310L
+numinstlswithoutdpd_562L,tương quan,tương quan WoE 0.83 với numinstpaidearly3d_3546850L
+days_dateofbirth_337D,tương quan,tương quan WoE 0.88 với pers1_mindays_birth_259D
+prev1_ndist_rejectreasonclient_4145042M,tương quan,tương quan WoE 0.77 với prev1_mindays_reject_creationdate_885D
+pers1_mindays_empl_employedfrom_271D,tương quan,tương quan WoE 1.00 với pers1_maxdays_empl_employedfrom_271D
+prev1_mean_pmtnum_8L,tương quan,tương quan WoE 1.00 với prev1_mean_tenor_203L
+days360_512L,tương quan,tương quan WoE 1.00 với numberofqueries_373L
+prev1_maxdays_employedfrom_700D,tương quan,tương quan WoE 0.85 với prev1_mindays_employedfrom_700D
+prev1_max_pmtnum_8L,tương quan,tương quan WoE 0.86 với prev1_mean_tenor_203L
+prev1_max_tenor_203L,tương quan,tương quan WoE 0.86 với prev1_mean_tenor_203L
+prev1_ndist_cancelreason_3545846M,tương quan,tương quan WoE 0.73 với prev1_mindays_reject_creationdate_885D
+cba1_max_totalamount_996A,tương quan,tương quan WoE 0.91 với cba1_mean_totalamount_996A
+pers1_first_relationshiptoclient_415T,tương quan,tương quan WoE 1.00 với pers1_first_relationshiptoclient_642T
+numcontrs3months_479L,tương quan,tương quan WoE 0.70 với prev1_mindays_creationdate_885D
+cba1_mean_instlamount_768A,tương quan,tương quan WoE 0.81 với cba1_mean_residualamount_856A
+cba1_max_residualamount_856A,tương quan,tương quan WoE 0.97 với cba1_mean_residualamount_856A
+cba1_mean_numberofcontrsvalue_358L,tương quan,tương quan WoE 0.99 với cba1_max_numberofcontrsvalue_358L
+cba1_max_instlamount_768A,tương quan,tương quan WoE 0.80 với cba1_mean_residualamount_856A
+cba1_mean_credlmt_935A,tương quan,tương quan WoE 0.88 với cba1_mean_residualamount_856A
+cba1_mean_outstandingamount_362A,tương quan,tương quan WoE 0.86 với cba1_mean_totalamount_996A
+cba1_max_credlmt_935A,tương quan,tương quan WoE 0.86 với cba1_mean_residualamount_856A
+monthsannuity_845L,tương quan,tương quan WoE 0.75 với numinstpaidearly3d_3546850L
+maxannuity_159A,tương quan,tương quan WoE 0.76 với maxdebt4_972A
+prev1_first_inittransactioncode_279L,tương quan,tương quan WoE 0.95 với prev1_first_credtype_587L
+cba1_max_outstandingamount_362A,tương quan,tương quan WoE 0.83 với cba1_mean_totalamount_996A
+cba1_max_numberofinstls_320L,tương quan,tương quan WoE 0.71 với cba1_mean_totalamount_996A
+prev1_maxdays_creationdate_885D,tương quan,tương quan WoE 0.92 với prev1_maxdays_firstnonzeroinstldate_307D
+prev1_mean_credacc_credlmt_575A,tương quan,tương quan WoE 0.75 với prev1_ndist_credacc_status_367L
+numincomingpmts_3546848L,tương quan,tương quan WoE 0.74 với numinstpaidearly3d_3546850L
+prev1_ndist_credtype_587L,tương quan,tương quan WoE 0.93 với prev1_ndist_inittransactioncode_279L
+interestrate_311L,tương quan,tương quan WoE 1.00 với eir_270L
+cba1_mean_numberofinstls_320L,tương quan,tương quan WoE 0.75 với cba1_mean_totalamount_996A
+prev1_n_rows,tương quan,tương quan WoE 0.81 với prev1_ndist_inittransactioncode_279L
+prev1_max_downpmt_134A,tương quan,tương quan WoE 0.96 với prev1_mean_downpmt_134A
+prev1_max_credamount_590A,tương quan,tương quan WoE 0.73 với prev1_ndist_inittransactioncode_279L
+prev1_max_credacc_actualbalance_314A,tương quan,tương quan WoE 0.99 với prev1_mean_credacc_actualbalance_314A
+prev1_first_credacc_status_367L,tương quan,tương quan WoE 0.80 với prev1_mean_credacc_actualbalance_314A
+cba1_max_annualeffectiverate_63L,tương quan,tương quan WoE 0.82 với cba1_mean_annualeffectiverate_63L
+prev1_max_annuity_853A,tương quan,tương quan WoE 0.85 với prev1_mean_annuity_853A
+avgdpdtolclosure24_3658938P,forward,"bước 1, Gini kiểm 0.261 → CHỌN"
+cba1_mean_dpdmax_139P,forward,"bước 2, Gini kiểm 0.347 → CHỌN"
+pers1_mindays_birth_259D,forward,"bước 3, Gini kiểm 0.380 → CHỌN"
+prev1_mindays_reject_creationdate_885D,forward,"bước 4, Gini kiểm 0.443 → CHỌN"
+cba1_maxdays_dateofcredstart_739D,forward,"bước 5, Gini kiểm 0.460 → CHỌN"
+pmtnum_254L,forward,"bước 6, Gini kiểm 0.475 → CHỌN"
+cba1_max_numberofcontrsvalue_358L,forward,"bước 7, Gini kiểm 0.486 → CHỌN"
+days90_310L,forward,"bước 8, Gini kiểm 0.500 → CHỌN"
+prev1_first_education_1138M,forward,"bước 9, Gini kiểm 0.507 → CHỌN"
+pers1_first_education_927M,forward,"bước 10, Gini kiểm 0.513 → CHỌN"
+numinstpaidearly3d_3546850L,forward,"bước 11, Gini kiểm 0.522 → CHỌN"
+maxdpdtolerance_374P,forward,"bước 12, Gini kiểm 0.528 → CHỌN"
+cba1_max_overdueamountmax2_14A,forward,"bước 13, Gini kiểm 0.532 → CHỌN"
+cba1_mean_totalamount_996A,forward,"bước 14, Gini kiểm 0.535 → CHỌN"
+pers1_first_incometype_1044T,forward,"bước 15, Gini kiểm 0.539 → CHỌN"
+pers1_first_relationshiptoclient_642T,forward,"bước 16, Gini kiểm 0.541 → CHỌN"
+prev1_mean_tenor_203L,forward,"bước 17, Gini kiểm 0.546 → CHỌN"
+education_1103M,forward,"bước 18, Gini kiểm 0.548 → CHỌN"
+maxdbddpdtollast12m_3658940P,forward,"bước 19, Gini kiểm 0.552 → CHỌN"
+cntpmts24_3658933L,forward,"bước 20, Gini kiểm 0.550 → không chọn (vượt K)"
+pers1_maxdays_empl_employedfrom_271D,forward,"bước 21, Gini kiểm 0.550 → không chọn (vượt K)"
+cba1_max_nominalrate_281L,forward,"bước 22, Gini kiểm 0.553 → không chọn (vượt K)"
+avgdbddpdlast3m_4187120P,forward,"bước 23, Gini kiểm 0.554 → không chọn (vượt K)"
+cba1_first_contractst_545M,forward,"bước 24, Gini kiểm 0.553 → không chọn (vượt K)"
+days_datelastinstal40dpd_247D,forward,"bước 25, Gini kiểm 0.553 → không chọn (vượt K)"
+prev1_mean_maxdpdtolerance_577P,forward,không được forward selection chọn
+pctinstlsallpaidlate6d_3546844L,forward,không được forward selection chọn
+avgdbddpdlast24m_3658932P,forward,không được forward selection chọn
+maxdpdlast24m_143P,forward,không được forward selection chọn
+pctinstlsallpaidearl3d_427L,forward,không được forward selection chọn
+lastst_736L,forward,không được forward selection chọn
+maxdpdlast6m_474P,forward,không được forward selection chọn
+numinstpaidlate1d_3546852L,forward,không được forward selection chọn
+mindbddpdlast24m_3658935P,forward,không được forward selection chọn
+maxdbddpdlast1m_3658939P,forward,không được forward selection chọn
+taxv12_pmtaverage_A,forward,không được forward selection chọn
+days30_165L,forward,không được forward selection chọn
+numinstpaidearly5d_1087L,forward,không được forward selection chọn
+prev1_mindays_employedfrom_700D,forward,không được forward selection chọn
+numberofqueries_373L,forward,không được forward selection chọn
+maxdebt4_972A,forward,không được forward selection chọn
+maxdpdinstlnum_3546846P,forward,không được forward selection chọn
+prev1_mindays_creationdate_885D,forward,không được forward selection chọn
+cba1_mean_residualamount_856A,forward,không được forward selection chọn
+prev1_ndist_credacc_status_367L,forward,không được forward selection chọn
+prev1_ndist_inittransactioncode_279L,forward,không được forward selection chọn
+prev1_first_credtype_587L,forward,không được forward selection chọn
+prev1_maxdays_firstnonzeroinstldate_307D,forward,không được forward selection chọn
+prev1_mean_annuity_853A,forward,không được forward selection chọn
+applications30d_658L,forward,không được forward selection chọn
+prev1_ndist_district_544M,forward,không được forward selection chọn
+cba1_mean_annualeffectiverate_63L,forward,không được forward selection chọn
+eir_270L,forward,không được forward selection chọn
+prev1_mean_downpmt_134A,forward,không được forward selection chọn
+firstquarter_103L,forward,không được forward selection chọn
+prev1_mean_credacc_actualbalance_314A,forward,không được forward selection chọn
+pers1_mean_persontype_792L,forward,không được forward selection chọn
+numinstregularpaid_973L,forward,không được forward selection chọn
+prev1_mindays_approvaldate_319D,forward,không được forward selection chọn

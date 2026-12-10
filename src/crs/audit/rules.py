@@ -140,10 +140,16 @@ def run_phase_a(cfg: dict, rules_path: Path = RULES_PATH) -> pd.DataFrame:
     reports.mkdir(parents=True, exist_ok=True)
     out = reports / "audit_phase_a.csv"
     audit.to_csv(out, index=False)
-    (reports / "audit_freeze.txt").write_text(
-        f"Pha A chốt lúc {datetime.now():%Y-%m-%d %H:%M:%S} — trước khi chạy Pha B (Pha B là lần đầu dùng nhãn)\n"
-        f"sha256 {rules_path.name}: {sha256(rules_path)}\n"
-        f"sha256 {out.name}: {sha256(out)}\n" + "\n".join(lines) + "\n", encoding="utf-8")
+    freeze = reports / "audit_freeze.txt"
+    hashes = f"sha256 {rules_path.name}: {sha256(rules_path)}\nsha256 {out.name}: {sha256(out)}\n"
+    if freeze.exists() and hashes in freeze.read_text(encoding="utf-8"):
+        # Chạy lại với cùng quy tắc → GIỮ thời điểm chốt gốc, chỉ ghi thêm một dòng xác nhận
+        with freeze.open("a", encoding="utf-8") as fh:
+            fh.write(f"Chạy lại lúc {datetime.now():%Y-%m-%d %H:%M:%S}: hash khớp bản chốt gốc\n")
+    else:
+        freeze.write_text(
+            f"Pha A chốt lúc {datetime.now():%Y-%m-%d %H:%M:%S} — trước khi chạy Pha B (Pha B là lần đầu dùng nhãn)\n"
+            + hashes + "\n".join(lines) + "\n", encoding="utf-8")
     return audit
 
 

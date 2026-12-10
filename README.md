@@ -20,6 +20,9 @@ make data       # Bước 1: VIEW DuckDB + reports/table_summary.md
 make features   # Bước 3: data/processed/features.parquet, 1 dòng / case_id
 make smoke      # Bước 4: chia train/valid/OOT theo tuần + smoke test LightGBM
 make audit      # Bước 5: leakage audit 2 pha (Pha A chốt quy tắc trước khi nhìn nhãn) → reports/feature_audit.csv
+make scorecard  # Bước 6: scorecard champion WoE + logistic → reports/scorecard_report.md, scorecard_table.csv
+make benchmark-train  # Bước 7 pha 1: học LightGBM/XGBoost/CatBoost (chỉ train) + khoá sha256 (~30 phút)
+make benchmark  # Bước 7 pha 2: kiểm hash, đọc valid 1 lần, chọn challenger → reports/benchmark_report.md
 make test
 ```
 
@@ -32,9 +35,9 @@ Dữ liệu Kaggle không nằm trong repo (`data/` bị `.gitignore`).
 - [x] Bước 2 — EDA theo thời gian
 - [x] Bước 3 — SQL feature engineering (depth 0 + 1; depth 2 chưa làm)
 - [x] Bước 4 — Chia theo thời gian (OOT khoá) + smoke test
-- [x] Bước 5 — Leakage audit (649 → 315 feature; quy tắc chốt trước khi nhìn nhãn, sha256 trong `reports/audit_freeze.txt`)
-- [ ] Bước 6 — Scorecard
-- [ ] Bước 7 — LightGBM
+- [x] Bước 5 — Leakage audit (649 → 310 feature; quy tắc chốt trước khi nhìn nhãn, sha256 trong `reports/audit_freeze.txt`)
+- [x] Bước 6 — Scorecard (19 biến, spec khoá trước khi đọc valid; Gini valid 0,581, CI 0,552–0,609)
+- [x] Bước 7 — LightGBM challenger + so sánh 4 mô hình (valid: LightGBM 0,673 vs scorecard 0,581, paired CI +0,075…+0,110; tiêu chí OOT khoá trước)
 - [ ] Bước 8 — Calibration + cut-off theo lợi nhuận
 - [ ] Bước 9 — Kiểm định OOT
 - [ ] Bước 10 — Monitoring PSI/CSI

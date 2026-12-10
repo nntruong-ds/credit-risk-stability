@@ -35,8 +35,23 @@ drop:
     reason: "36% giá trị là 2 ngày mặc định của hệ thống (03/04/2008, 29/10/2007) → 'số ngày trước quyết định' = đồng hồ"
     evidence: "21.578 + 17.658 / 108.043 hồ sơ train có dữ liệu; cải tiến sau: đổi 2 ngày đó thành NaN rồi dùng lại"
 
+  # Thêm 08/12 (Bước 6): ĐỔI BẢNG MÃ ngay trong train. Phát hiện khi xem phân bố lý do từ chối của scorecard trên valid
+  # (chỉ X, không nhãn); bằng chứng để loại lấy TRONG train. Áp cho cả scorecard lẫn LightGBM.
+  - pattern: "financialinstitution_591M"
+    reason: "đổi bảng mã: mã P204_66_73 (44% hồ sơ train) biến mất, mã mới b619fa46 xuất hiện từ ~tuần 52"
+    evidence: "b619fa46: 0% (tuần 0–49) → 50% (tuần 55–59), 47% valid; PSI danh mục tuần 0–44 vs 52–59 = 3,37 (biến khác ≤ 0,19); CSI của biến trong scorecard train→valid 2,25"
+
 # Đã soi và GIỮ: pers1_mindays_empl_employedfrom_271D — đứng cao trong AV nhưng ngày vào làm chỉ được ghi theo năm
 # (luôn là 15/01), không neo vào một ngày cố định → là thông tin thật, chỉ thô.
+
+# Chính sách (thêm 08/12, trước Bước 6): thuộc tính được bảo vệ — KHÔNG phải rò rỉ, loại vì lý do đạo đức/pháp lý
+# (tham chiếu thông lệ quốc tế: ECOA ở Mỹ, EU AI Act). Chi phí Gini được đo ở mục B5 của leakage_report.md.
+# Tuổi được giữ (thông lệ chấm điểm tín dụng cho phép dùng) nhưng báo cáo theo nhóm tuổi ở Bước 9.
+policy:
+  - pattern: "sex_738L"
+    reason: "thuộc tính được bảo vệ: giới tính"
+  - pattern: "gender_992L"
+    reason: "thuộc tính được bảo vệ: giới tính"
 
 # Giữ nhưng theo dõi PSI/CSI ở Bước 10 (đứng cao trong AV vì nguồn bureau thay đổi độ phủ, không phải rò rỉ)
 watch:
