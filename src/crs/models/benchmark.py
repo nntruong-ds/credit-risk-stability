@@ -216,9 +216,15 @@ def train_phase(cfg: dict) -> dict:
         raise SystemExit(f"Nhóm 'khác' chiếm {other_share:.0%} > {groups_cfg['max_other_share']:.0%}: sửa reason_groups.yaml")
 
     (MODELS / "benchmark_meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
-    lines = [f"Bước 7 khoá lúc {datetime.now():%Y-%m-%d %H:%M:%S} — trước khi đọc valid (lần #10)"]
-    lines += [f"sha256 {p.relative_to(ROOT)}: {sha256(p)}" for p in freeze_files()]
-    (ROOT / "reports" / "benchmark_freeze.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    hashes = [f"sha256 {p.relative_to(ROOT)}: {sha256(p)}" for p in freeze_files()]
+    path = ROOT / "reports" / "benchmark_freeze.txt"
+    if path.exists() and all(h in path.read_text(encoding="utf-8") for h in hashes):
+        # Học lại ra đúng mô hình cũ (tất định) → GIỮ thời điểm khoá gốc
+        with path.open("a", encoding="utf-8") as fh:
+            fh.write(f"Chạy lại lúc {datetime.now():%Y-%m-%d %H:%M:%S}: hash khớp bản khoá gốc\n")
+    else:
+        lines = [f"Bước 7 khoá lúc {datetime.now():%Y-%m-%d %H:%M:%S} — trước khi đọc valid (lần #10)"] + hashes
+        path.write_text("\n".join(lines) + "\n", encoding="utf-8")
     return meta
 
 

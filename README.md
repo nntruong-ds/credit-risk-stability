@@ -23,6 +23,7 @@ make audit      # Bước 5: leakage audit 2 pha (Pha A chốt quy tắc trướ
 make scorecard  # Bước 6: scorecard champion WoE + logistic → reports/scorecard_report.md, scorecard_table.csv
 make benchmark-train  # Bước 7 pha 1: học LightGBM/XGBoost/CatBoost (chỉ train) + khoá sha256 (~30 phút)
 make benchmark  # Bước 7 pha 2: kiểm hash, đọc valid 1 lần, chọn challenger → reports/benchmark_report.md
+make step8      # Bước 8: khoá spec → chấm PD tuần 0–74 (valid 1 lần) → hiệu chỉnh, thang 8 hạng, cut-off → reports/calibration_report.md
 make test
 ```
 
@@ -38,7 +39,7 @@ Dữ liệu Kaggle không nằm trong repo (`data/` bị `.gitignore`).
 - [x] Bước 5 — Leakage audit (649 → 310 feature; quy tắc chốt trước khi nhìn nhãn, sha256 trong `reports/audit_freeze.txt`)
 - [x] Bước 6 — Scorecard (19 biến, spec khoá trước khi đọc valid; Gini valid 0,581, CI 0,552–0,609)
 - [x] Bước 7 — LightGBM challenger + so sánh 4 mô hình (valid: LightGBM 0,673 vs scorecard 0,581, paired CI +0,075…+0,110; tiêu chí OOT khoá trước)
-- [ ] Bước 8 — Calibration + cut-off theo lợi nhuận
+- [x] Bước 8 — Calibration + cut-off theo lợi nhuận (neo mức 0–74 = 3,33%, chỉ dịch intercept; PD hoà vốn 13,3% ⇔ điểm ≥ 541,5; thang 8 hạng)
 - [ ] Bước 9 — Kiểm định OOT
 - [ ] Bước 10 — Monitoring PSI/CSI
 - [ ] Bước 11 — API /score

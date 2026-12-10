@@ -56,13 +56,15 @@ lgbm:
 economics:                  # GIẢ ĐỊNH — ghi nguồn từng thành phần trong README
   margin_grid: [0.03, 0.05, 0.08, 0.10, 0.15, 0.20]
   lgd_grid: [0.45, 0.55, 0.65, 0.75, 0.85]
-  base_margin: null         # điền sau khi tính có căn cứ
+  base_margin: 0.10         # Bước 8: lãi gộp trung vị = annuity×pmtnum/credamount − 1 = 0,256 (train, kỳ hạn TV 12 tháng);
+                            # trừ chi phí vốn 8–10%/năm × 0,55 × n/12 và vận hành 5% (GIẢ ĐỊNH) → ròng ~0,16;
+                            # lấy ~2/3 (0,10) để bù trả trước hạn, thu hồi nợ, kỳ hạn target chưa công bố
   base_lgd: 0.65
   approval_step: 0.01
 
 cutoff:                     # điền ở Bước 8, không sửa sau đó
-  scorecard_score: null
-  lgbm_pd: null
+  scorecard_score: 541.5     # Bước 8 (10/12, mẫu 20%): duyệt nếu điểm ≥ 541,5 ⇔ PD hiệu chỉnh < 13,3% (PD hoà vốn); nguồn models/calibration.json
+  lgbm_pd: 0.172             # PD LightGBM đã hiệu chỉnh cho CÙNG tỷ lệ duyệt valid (96,5%) — chỉ dùng cho swap-set Bước 9
 
 evaluation:
   bootstrap_iters: 500

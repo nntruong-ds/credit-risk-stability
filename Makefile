@@ -3,7 +3,7 @@ PY   := .venv/bin/python
 COMP := home-credit-credit-risk-model-stability
 RAW  := data/raw
 
-.PHONY: setup download data features split smoke audit-a audit scorecard benchmark-train benchmark test
+.PHONY: setup download data features split smoke audit-a audit scorecard benchmark-train benchmark step8 test
 
 ## Bước 0: tạo môi trường đúng phiên bản đã pin
 setup:
@@ -53,6 +53,12 @@ benchmark-train:
 ## Bước 7 — pha 2: kiểm hash rồi đọc valid ĐÚNG 1 LẦN → reports/benchmark_report.md, models/challenger.json
 benchmark:
 	$(PY) -m crs.models.benchmark score
+
+## Bước 8: khoá spec → chấm PD tuần 0–74 (đọc valid 1 lần) → hiệu chỉnh + thang hạng + cut-off → reports/calibration_report.md
+step8:
+	$(PY) -m crs.models.calibrate freeze
+	$(PY) -m crs.models.calibrate predict
+	$(PY) -m crs.models.calibrate calibrate
 
 test:
 	$(PY) -m pytest -q
