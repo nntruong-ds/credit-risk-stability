@@ -15,3 +15,9 @@ selection:
   rule: "chọn mô hình ĐẦU TIÊN theo order có Gini valid >= max(Gini 3 GBM) - margin"
   margin: 0.01                            # theo ước lượng điểm; paired CI chỉ báo cáo (SE hiệu ~0,004 → CI sẽ loại oan)
   benchmark_data: sample_20pct            # bản full chỉ học champion + challenger đã chọn, không chọn lại
+
+# v2 (10/12, decision log #26): dữ liệu point-in-time. KHÔNG chọn lại: chỉ học lại LightGBM (challenger đã chọn ở v1, #22)
+# và LightGBM-19 biến (chẩn đoán). Cùng cửa sổ, cùng tham số như trên.
+version_note: "v2 point-in-time, lần đọc valid #14"
+run_models: [lgbm, lgbm19]
+challenger_fixed: lgbm

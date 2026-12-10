@@ -62,9 +62,9 @@ economics:                  # GIẢ ĐỊNH — ghi nguồn từng thành phần
   base_lgd: 0.65
   approval_step: 0.01
 
-cutoff:                     # điền ở Bước 8, không sửa sau đó
-  scorecard_score: 541.5     # Bước 8 (10/12, mẫu 20%): duyệt nếu điểm ≥ 541,5 ⇔ PD hiệu chỉnh < 13,3% (PD hoà vốn); nguồn models/calibration.json
-  lgbm_pd: 0.172             # PD LightGBM đã hiệu chỉnh cho CÙNG tỷ lệ duyệt valid (96,5%) — chỉ dùng cho swap-set Bước 9
+cutoff:                     # Nguồn DUY NHẤT: models/calibration.json (khoá sha256 trong reports/step8_freeze.txt).
+  source: models/calibration.json   # v1 (mẫu 20%): điểm ≥ 541,5, lgbm_pd 0,172. Không chép số vào đây: sửa file này sau khi
+                                    # khoá sẽ làm hỏng hash của Bước 8 (rà soát PHẦN R).
 
 evaluation:
   bootstrap_iters: 500

@@ -81,7 +81,7 @@ SELECT t.case_id,
     FROM applprev_1 t
     JOIN (SELECT case_id, CAST(date_decision AS DATE) AS date_decision FROM base) b
       ON b.case_id = t.case_id
-    WHERE (TRY_CAST(t.creationdate_885D AS DATE) <= b.date_decision OR t.creationdate_885D IS NULL)
+    WHERE (TRY_CAST(t.creationdate_885D AS DATE) < b.date_decision OR t.creationdate_885D IS NULL)
     GROUP BY t.case_id;
 
 -- credit_bureau_a_1 → agg_cba1
@@ -244,7 +244,7 @@ SELECT t.case_id,
     FROM credit_bureau_a_1 t
     JOIN (SELECT case_id, CAST(date_decision AS DATE) AS date_decision FROM base) b
       ON b.case_id = t.case_id
-    
+    WHERE (TRY_CAST(t.dateofcredstart_739D AS DATE) < b.date_decision OR t.dateofcredstart_739D IS NULL) AND (TRY_CAST(t.dateofcredstart_181D AS DATE) < b.date_decision OR t.dateofcredstart_181D IS NULL)
     GROUP BY t.case_id;
 
 -- credit_bureau_b_1 → agg_cbb1
@@ -339,7 +339,7 @@ SELECT t.case_id,
     FROM credit_bureau_b_1 t
     JOIN (SELECT case_id, CAST(date_decision AS DATE) AS date_decision FROM base) b
       ON b.case_id = t.case_id
-    
+    WHERE (TRY_CAST(t.contractdate_551D AS DATE) < b.date_decision OR t.contractdate_551D IS NULL)
     GROUP BY t.case_id;
 
 -- person_1 → agg_pers1
@@ -473,7 +473,7 @@ SELECT t.case_id,
     FROM deposit_1 t
     JOIN (SELECT case_id, CAST(date_decision AS DATE) AS date_decision FROM base) b
       ON b.case_id = t.case_id
-    
+    WHERE (TRY_CAST(t.openingdate_313D AS DATE) < b.date_decision OR t.openingdate_313D IS NULL)
     GROUP BY t.case_id;
 
 -- debitcard_1 → agg_card1
@@ -490,7 +490,7 @@ SELECT t.case_id,
     FROM debitcard_1 t
     JOIN (SELECT case_id, CAST(date_decision AS DATE) AS date_decision FROM base) b
       ON b.case_id = t.case_id
-    
+    WHERE (TRY_CAST(t.openingdate_857D AS DATE) < b.date_decision OR t.openingdate_857D IS NULL)
     GROUP BY t.case_id;
 
 -- other_1 → agg_oth1

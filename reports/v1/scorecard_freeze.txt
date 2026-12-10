@@ -1,0 +1,2 @@
+Spec scorecard chốt lúc 2026-12-08 17:24:17 — trước khi đọc valid
+sha256 scorecard_spec.json: e1bd045e8be96c916a0141c1f220310858aa744131301edbbd0d1d041579c0a3

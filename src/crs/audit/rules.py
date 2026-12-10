@@ -115,7 +115,20 @@ def decide(stats: pd.DataFrame, rules: dict, categorical_map: dict) -> pd.DataFr
         mode = getattr(r, "mode_train", None)
         placeholder.append(bool(mode == rules["placeholder_value"]
                                 and (1 - r.coverage_train) < rules["placeholder_max_true_nan"]))
-    return stats.assign(action_a=actions, reason_a=reasons, watch_psi=watch, placeholder_to_nan=placeholder)
+    out = stats.assign(action_a=actions, reason_a=reasons, watch_psi=watch, placeholder_to_nan=placeholder)
+    return companions(out, rules)
+
+
+def companions(audit: pd.DataFrame, rules: dict) -> pd.DataFrame:
+    """R3b (v2): cột ngày của một sự kiện bị R3 loại → loại luôn các cột mô tả cùng sự kiện."""
+    r3 = set(audit.loc[audit["reason_a"].str.startswith("R3"), "feature"])
+    for date_col, cols in rules.get("past_event_companions", {}).items():
+        if date_col not in r3:
+            continue
+        hit = audit["feature"].isin(cols) & audit["action_a"].ne("drop")
+        audit.loc[hit, "action_a"] = "drop"
+        audit.loc[hit, "reason_a"] = f"R3b đi kèm sự kiện {date_col} (có thể sau quyết định)"
+    return audit
 
 
 def sha256(path: Path) -> str:

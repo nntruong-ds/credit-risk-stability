@@ -1,6 +1,8 @@
 """Bước 6 — Champion: scorecard WoE + hồi quy logistic (optbinning).
 
 Chạy:  python -m crs.models.scorecard        (hoặc `make scorecard`)
+       python -m crs.models.scorecard refit  (bản v2: KHÔNG chọn lại biến — dùng đúng spec đã khoá, chỉ học lại
+                                              binning + hệ số trên dữ liệu mới; kiểm hash spec trước)
 Quy trình (chốt sau thảo luận 3 vai + red team, xem huong_dan_du_an_1.md PHẦN G):
   1. CHỌN trên train: binning + lọc học trên tuần 0–44, kiểm trên tuần 45–59 (cùng cửa sổ với Bước 5)
      IV ≥ 0,02 → ổn định (không đảo chiều, IV không tụt quá nửa) → tương quan WoE < 0,7 → forward selection
@@ -15,6 +17,7 @@ from __future__ import annotations
 import hashlib
 import json
 import pickle
+import sys
 import warnings
 from datetime import datetime
 from pathlib import Path
@@ -278,7 +281,22 @@ def valid_check(cfg: dict, card: Scorecard, train: pd.DataFrame, valid: pd.DataF
     return bin_stability(bins, y, is_train, ~is_train, cfg["scorecard"]["stability_min_bad"])
 
 
-def run(cfg: dict) -> dict:
+def frozen_selection(reports: Path) -> tuple[dict, str]:
+    """Bản v2: đọc lại spec đã khoá + kết quả chọn biến cũ (không chọn lại). Hash spec phải khớp file khoá."""
+    freeze = reports / "scorecard_freeze.txt"
+    text = freeze.read_text(encoding="utf-8")
+    if f"sha256 {SPEC_PATH.name}: {sha256(SPEC_PATH)}" not in text:
+        raise SystemExit("scorecard_spec.json đã thay đổi sau khi khoá — không học lại theo spec này.")
+    spec = json.loads(SPEC_PATH.read_text(encoding="utf-8"))
+    sel = {"iv": pd.read_csv(reports / "scorecard_iv.csv"), "log": pd.read_csv(reports / "scorecard_selection_log.csv"),
+           "curve": pd.read_csv(reports / "scorecard_curve.csv"), "k": len(spec["features"]), "chosen": spec["features"]}
+    line = f"Học lại (v2, dữ liệu point-in-time) lúc {datetime.now():%Y-%m-%d %H:%M:%S}: spec giữ nguyên, hash khớp\n"
+    with freeze.open("a", encoding="utf-8") as fh:
+        fh.write(line)
+    return sel, text + line
+
+
+def run(cfg: dict, refit_frozen: bool = False) -> dict:
     set_seed(cfg["seed"])
     warnings.filterwarnings("ignore", category=UserWarning)
     sc, reports = cfg["scorecard"], Path(cfg["paths"]["reports"])
@@ -286,8 +304,14 @@ def run(cfg: dict) -> dict:
     feats, cats, placeholder = candidate_features(audit)
     train = apply_placeholder(load(cfg, "train", columns=feats), placeholder)
 
-    sel = select(cfg, train, feats, cats)
-    freeze = freeze_spec(cfg, sel["chosen"], cats, reports)
+    if refit_frozen:
+        sel, freeze = frozen_selection(reports)
+        missing = [f for f in sel["chosen"] if f not in feats]
+        if missing:
+            raise SystemExit(f"Biến trong spec không còn sau audit v2: {missing} — dừng, ghi decision log.")
+    else:
+        sel = select(cfg, train, feats, cats)
+        freeze = freeze_spec(cfg, sel["chosen"], cats, reports)
 
     y_tr = train["target"].to_numpy().astype(int)
     card, sign_drop = fit_scorecard(train, y_tr, sel["chosen"], cats, sc)
@@ -308,7 +332,7 @@ def run(cfg: dict) -> dict:
 
     p_tr, p_va = card.predict_proba(train[final])[:, 1], card.predict_proba(valid[final])[:, 1]
     n_boot = cfg["evaluation"]["bootstrap_iters"]
-    res = {"sel": sel, "freeze": freeze, "card": card, "final": final, "sign_drop": sign_drop, "vif": v,
+    res = {"refit_frozen": refit_frozen, "sel": sel, "freeze": freeze, "card": card, "final": final, "sign_drop": sign_drop, "vif": v,
            "flips": flips, "flipped": flipped, "used_valid_to_choose": used_valid_to_choose,
            "gini_train": gini(y_tr, p_tr), "ci_train": bootstrap_ci(y_tr, p_tr, n=n_boot),
            "gini_valid": gini(valid["target"], p_va), "ci_valid": bootstrap_ci(valid["target"], p_va, n=n_boot),
@@ -316,15 +340,17 @@ def run(cfg: dict) -> dict:
            "gini_rounded_valid": gini(valid["target"], -card.score(valid[final])),
            "monthly": pd.concat([by_period(d.assign(month=month_of(d)), p, "month").assign(split=s)
                                  for s, d, p in (("train", train, p_tr), ("valid", valid, p_va))]),
-           "share": point_share(card), "n_cand": len(feats),
+           "share": point_share(card),
+           "n_cand": sel["log"]["feature"].nunique() if refit_frozen else len(feats),
            "reason_ref": (ref := reason_reference(card, train[final], sc["reason_reference"])),
            "reasons_valid": reason_codes(card, valid[final], ref, min_loss=sc["reason_min_loss"]),
            "reasons_valid_max": reason_codes(card, valid[final], reason_reference(card, train[final], "max"),
                                              min_loss=sc["reason_min_loss"])}
 
-    sel["iv"].to_csv(reports / "scorecard_iv.csv", index=False)
-    sel["log"].to_csv(reports / "scorecard_selection_log.csv", index=False)
-    sel["curve"].to_csv(reports / "scorecard_curve.csv", index=False)
+    if not refit_frozen:                       # v2 giữ nguyên kết quả chọn biến của v1
+        sel["iv"].to_csv(reports / "scorecard_iv.csv", index=False)
+        sel["log"].to_csv(reports / "scorecard_selection_log.csv", index=False)
+        sel["curve"].to_csv(reports / "scorecard_curve.csv", index=False)
     points_table(card).to_csv(reports / "scorecard_table.csv", index=False)
     models = ROOT / "models"
     models.mkdir(exist_ok=True)
@@ -350,6 +376,9 @@ def write_report(cfg: dict, res: dict) -> Path:
         f"Chạy lúc {datetime.now():%Y-%m-%d %H:%M}. Mẫu dev 20%. WoE + logistic (optbinning), "
         f"PDO {sc['pdo']}, {sc['base_score']} điểm ≙ odds {sc['base_odds']}:1 (thang điểm, CHƯA phải PD đã hiệu chỉnh).", "",
         "## Spec khoá trước khi đọc valid", "", "```", res["freeze"].strip(), "```", "",
+    ] + (["**Bản v2** (decision log #26): dữ liệu point-in-time; **không chọn lại biến** — waterfall và IV dưới đây "
+          "là của lần chọn v1 (dữ liệu cũ); hệ số, điểm, Gini là của mô hình học lại trên v2. Bản v1: `reports/v1/`.", ""]
+         if res.get("refit_frozen") else []) + [
         "## Waterfall chọn biến (chọn trên tuần 0–44, kiểm trên tuần 45–59 — không dùng valid)", "",
         "| Tầng | Còn lại |", "|---|---:|", f"| Ứng viên sau Bước 5 | {res['n_cand']} |",
     ]
@@ -403,7 +432,7 @@ def write_report(cfg: dict, res: dict) -> Path:
 
 def main() -> None:
     cfg = load_config()
-    res = run(cfg)
+    res = run(cfg, refit_frozen=len(sys.argv) > 1 and sys.argv[1] == "refit")
     print(write_report(cfg, res).read_text(encoding="utf-8"))
 
 

@@ -56,7 +56,7 @@ def test_versioned_tax_columns_are_coalesced(feats):
 
 def test_depth1_aggregates(feats):
     df, _ = feats
-    assert (df["cba1_n_rows"] == 3).all()          # mỗi hồ sơ có 3 dòng ở bảng giả
+    assert (df["cba1_n_rows"] == 1).all()          # 3 dòng giả, 2 dòng bị lọc point-in-time (xem test dưới)
     flag = df["cba1_mean_flag_0L"].dropna()        # shard 1 không có cột này → NaN
     assert len(flag) > 0 and flag.between(0, 1).all()
 
@@ -76,3 +76,19 @@ def test_point_in_time_filter_drops_future_records(feats):
     assert has_prev.any()
     assert (df.loc[has_prev, "prev1_n_rows"] == 2).all()        # 3 dòng giả, 1 dòng tạo sau quyết định
     assert (df["prev1_maxdays_creationdate_885D"].dropna() >= 0).all()
+
+
+def test_point_in_time_filter_bureau_strict(feats):
+    """Bản v2: hợp đồng bureau bắt đầu ĐÚNG ngày quyết định hoặc sau đó đều bị bỏ (strict <), cả hai loại hợp đồng."""
+    df, _ = feats
+    assert (df["cba1_n_rows"] == 1).all()
+    assert (df["cba1_mindays_dateofcredstart_739D"] == 100).all()
+    assert df["cba1_mindays_dateofcredstart_181D"].isna().all()
+
+
+def test_row_filter_sql_lists_every_event_date():
+    from crs.features.build import EVENT_DATES, row_filter
+    for table, cols in EVENT_DATES.items():
+        sql = row_filter(table)
+        assert all(f"t.{c} AS DATE) < b.date_decision" in sql for c in cols)
+    assert row_filter("person_1") is None

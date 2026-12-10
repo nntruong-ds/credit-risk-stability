@@ -1,7 +1,6 @@
-Pha A chốt lúc 2026-12-08 02:58:46 — trước khi chạy Pha B (Pha B là lần đầu dùng nhãn)
-sha256 leakage_rules.yaml: 46b7b966ef9e62860d01c18687044f9ea268569d66980aea7ca7b6e7c2f11623
-sha256 audit_phase_a.csv: 2d5d7208364e0496217d43cd1e2c39ede0888b4b3785ad2f380353fb2ec457f8
-days_lastapplicationdate_877D → prev1_mindays_creationdate_885D: khớp 100.0% (đạt)
-days_lastrejectdate_50D → prev1_mindays_reject_creationdate_885D: khớp 100.0% (đạt)
-Chạy lại lúc 2026-12-08 16:20:44: hash khớp bản chốt gốc
-Chạy lại lúc 2026-12-08 17:14:26: hash khớp bản chốt gốc
+Pha A chốt lúc 2026-12-10 17:58:35 — trước khi chạy Pha B (Pha B là lần đầu dùng nhãn)
+sha256 leakage_rules.yaml: 6e57e51a71b98b8f595ffc247f08c0d84b70dc999fb5542bfde6a5e9e26845ca
+sha256 audit_phase_a.csv: d3ea60b3b4e4dffc34929c7cfcfb8566f4e65bfae0c086e3a2dbf8888c9c5898
+days_lastapplicationdate_877D → prev1_mindays_creationdate_885D: khớp 99.7% (đạt)
+days_lastrejectdate_50D → prev1_mindays_reject_creationdate_885D: khớp 99.8% (đạt)
+Pha B chạy lúc 2026-12-10 18:00:36 với sha256 manual_review.yaml: 3be7ba1001fe6a05c58bbf13809eb7a66d43cc7a5a65b34778fd97ea84199495 (không đọc valid)

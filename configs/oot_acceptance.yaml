@@ -1,7 +1,11 @@
 # Tiêu chí đạt/không đạt cho LẦN ĐỌC OOT DUY NHẤT (Bước 9). Viết và khoá (sha256 trong reports/benchmark_freeze.txt)
 # TRƯỚC khi chấm valid ở Bước 7 — để không ai chỉnh ngưỡng sau khi đã thấy kết quả.
 # Chốt sau thảo luận validator + trưởng phòng rủi ro + ML engineer + red team (huong_dan_du_an_1.md, PHẦN H).
-version: 1
+version: 2
+# v2 (10/12, rà soát PHẦN R, decision log #26–27). Nguyên tắc sửa: CHỈ ĐƯỢC THÊM (công khai, mục chỉ-báo-cáo, hoặc
+# làm tiêu chí CHẶT HƠN), KHÔNG BAO GIỜ NỚI ngưỡng. Khác v1: (1) công khai OOT 2,07% đã biết khi viết dòng oe_raw;
+# (2) O/E lệch → điều tra độ chín của nhãn TRƯỚC khi chỉnh intercept; (3) đổi champion phải qua thêm CI theo tuần;
+# (4) thêm metric ổn định Kaggle + Gini theo tuần vào phần chỉ báo cáo. Mọi ngưỡng v1 giữ nguyên.
 scope: {models: [champion, challenger], data: full_100pct, read_oot: once}
 
 # Ngưỡng TƯƠNG ĐỐI so với Gini valid của CHÍNH mô hình đó trên bản full (điền máy móc sau khi chạy full, khoá lại trước OOT).
@@ -15,7 +19,10 @@ discrimination:                       # BINDING
   monthly: {min_bad: 30, amber_if: "gini_month < 0.75*ref"}   # tháng < 30 ca vỡ nợ: chỉ báo cáo
 
 calibration:
-  oe_raw: {ok: [0.8, 1.2], else: recalibrate_intercept}   # lệch MỨC (dự kiến ~0,6 vì OOT vỡ nợ 2,07%) → chỉnh intercept, KHÔNG phải fail
+  # CÔNG KHAI: dòng dưới được viết khi ĐÃ biết tỷ lệ vỡ nợ OOT tổng (2,07%, đọc ở Bước 2) → kết quả oe_raw không nói gì
+  # về chất lượng mô hình. Tỷ lệ OOT thấp có thể do NHÃN CHƯA CHÍN (khoản vay tuần cuối chưa đủ thời gian để vỡ nợ):
+  # chỉnh intercept theo OOT khi đó sẽ làm PD THẤP HƠN THẬT → v2 bắt buộc điều tra trước (chặt hơn v1).
+  oe_raw: {ok: [0.8, 1.2], else: [investigate_label_maturity, recalibrate_intercept_only_if_labels_mature]}
   slope: {pass: [0.8, 1.2], amber: [0.7, 1.3], else: fail}  # BINDING: lệch HÌNH DẠNG → phải học lại mô hình
 
 stability:
@@ -26,8 +33,9 @@ champion_challenger:                  # BINDING — chỉ là KHUYẾN NGHỊ đ
     - challenger_not_fail
     - "paired_ci_lo(gini_chal - gini_champ) >= 0.02"
     - "ci_hi(br_swap_in - br_swap_out) < 0"    # cùng tỷ lệ duyệt, theo cut-off chốt ở Bước 8
+    - "week_block_paired_ci_lo(gini_chal - gini_champ) >= 0.02"   # v2: thêm (chặt hơn) — hồ sơ cùng tuần không độc lập
   else: keep_champion                 # CI chứa 0 = "chưa đủ bằng chứng", không phải "hai mô hình bằng nhau"
 
 bootstrap: {n: 500, seed: 42}
-report_only: [grade_jeffreys, drop_last_4_8_weeks, excl_weeks_77_79, weekly_block_bootstrap, segments_age_gender_new_repeat, pd_x1.44]
+report_only: [gini_stability_kaggle, weekly_gini_plot, grade_jeffreys, drop_last_4_8_weeks, excl_weeks_77_79, weekly_block_bootstrap, segments_age_gender_new_repeat, pd_x1.44]
 on_fail: {tune_on_oot: never, log: decision_log, options: [keep_champion, recalibrate, retrain_next_cycle]}

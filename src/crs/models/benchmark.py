@@ -28,7 +28,8 @@ from sklearn.linear_model import LogisticRegression
 
 from crs.audit.leakage import apply_placeholder
 from crs.config import ROOT, load_config, set_seed
-from crs.evaluate.metrics import bootstrap_ci, by_period, gini, month_of, oe, paired_diff_ci
+from crs.evaluate.metrics import (bootstrap_ci, by_period, gini, gini_stability, month_of, oe, paired_diff_ci,
+                                  week_paired_diff_ci)
 from crs.models.scorecard import reason_codes, sha256
 from crs.split import load
 
@@ -174,9 +175,16 @@ def _inputs(cfg: dict) -> tuple[list[str], list[str], list[str], list[str]]:
     return feats, cats, placeholder, sc_feats
 
 
+def models_to_run(spec: dict | None = None) -> list[str]:
+    """Các GBM được học trong lần chạy này. Bản v2 (spec `run_models`) chỉ học lại LightGBM + LightGBM-19 biến:
+    challenger đã chọn ở v1 (#22), không chọn lại."""
+    spec = spec or yaml.safe_load(SPEC_PATH.read_text(encoding="utf-8"))
+    return list(spec.get("run_models", GBMS))
+
+
 def freeze_files() -> list[Path]:
     return [ACCEPT_PATH, SPEC_PATH, GROUPS_PATH, SC_SPEC_PATH, ROOT / "reports" / "feature_audit.csv",
-            MODELS / "scorecard.pkl"] + [MODELS / FILES[m] for m in GBMS]
+            MODELS / "scorecard.pkl"] + [MODELS / FILES[m] for m in models_to_run()]
 
 
 def train_phase(cfg: dict) -> dict:
@@ -191,7 +199,7 @@ def train_phase(cfg: dict) -> dict:
     groups_cfg = yaml.safe_load(GROUPS_PATH.read_text(encoding="utf-8"))
     groups = group_of(feats, groups_cfg)
     meta = {}
-    for name in GBMS:
+    for name in models_to_run(spec):
         cols = sc_feats if name == "lgbm19" else feats
         cc = [c for c in cats if c in cols]
         t0 = time.time()
@@ -223,7 +231,8 @@ def train_phase(cfg: dict) -> dict:
         with path.open("a", encoding="utf-8") as fh:
             fh.write(f"Chạy lại lúc {datetime.now():%Y-%m-%d %H:%M:%S}: hash khớp bản khoá gốc\n")
     else:
-        lines = [f"Bước 7 khoá lúc {datetime.now():%Y-%m-%d %H:%M:%S} — trước khi đọc valid (lần #10)"] + hashes
+        lines = [f"Bước 7 khoá lúc {datetime.now():%Y-%m-%d %H:%M:%S} — trước khi đọc valid "
+                 f"({spec.get('version_note', 'v1')})"] + hashes
         path.write_text("\n".join(lines) + "\n", encoding="utf-8")
     return meta
 
@@ -250,19 +259,23 @@ def score_phase(cfg: dict) -> dict:
     with (MODELS / "scorecard.pkl").open("rb") as fh:
         card = pickle.load(fh)
     preds = {"scorecard": card.predict_proba(valid[sc_feats])[:, 1]}
-    for name in GBMS:
+    for name in models_to_run(spec):
         preds[name] = predict(name, load_model(name), valid[meta[name]["features"]], meta[name]["categorical"])
 
     rows, monthly = [], []
+    wk = valid["WEEK_NUM"].to_numpy()
     for name, p in preds.items():
         lo, hi = bootstrap_ci(y, p, n=n_boot)
         vs_lgbm = paired_diff_ci(y, preds["lgbm"], p, n=n_boot)
         vs_sc = paired_diff_ci(y, preds["scorecard"], p, n=n_boot)
+        vs_sc_wk = week_paired_diff_ci(y, preds["scorecard"], p, wk, n=n_boot)
         m = meta.get(name, {})
         rows.append({"model": name, "n_features": len(m.get("features", sc_feats)), "gini_valid": gini(y, p),
                      "ci_lo": lo, "ci_hi": hi, "diff_vs_lgbm": vs_lgbm["diff"], "diff_vs_lgbm_lo": vs_lgbm["lo"],
                      "diff_vs_lgbm_hi": vs_lgbm["hi"], "diff_vs_scorecard": vs_sc["diff"],
                      "diff_vs_sc_lo": vs_sc["lo"], "diff_vs_sc_hi": vs_sc["hi"],
+                     "diff_vs_sc_wk_lo": vs_sc_wk["lo"], "diff_vs_sc_wk_hi": vs_sc_wk["hi"],
+                     "gini_stability": gini_stability(by_period(valid, p, "WEEK_NUM")),
                      "gini_es_52_59": m.get("gini_es_52_59"), "gini_fit_0_59": m.get("gini_fit_0_59"),
                      "oe": oe(y, p), "slope": calibration_slope(y, p), "best_iter": m.get("best_iter"),
                      "n_trees": m.get("n_trees"), "fit_seconds": m.get("fit_seconds"),
@@ -271,7 +284,7 @@ def score_phase(cfg: dict) -> dict:
     table = pd.DataFrame(rows)
     gv = dict(zip(table["model"], table["gini_valid"]))
     sel = spec["selection"]
-    challenger = select_challenger(gv, sel["order"], sel["margin"])
+    challenger = spec.get("challenger_fixed") or select_challenger(gv, sel["order"], sel["margin"])
 
     agree = reason_agreement(cfg, card, valid, sc_feats, feats, preds["scorecard"])
     reports = Path(cfg["paths"]["reports"])
@@ -331,20 +344,27 @@ def write_report(cfg: dict, res: dict) -> Path:
     lines = ["# Bước 7 — Challenger + so sánh 4 mô hình", "",
              f"Chạy lúc {datetime.now():%Y-%m-%d %H:%M}. Mẫu dev 20%. {freeze}. Mọi mô hình học cuối trên tuần 0–59 "
              "(GBM: early stopping 0–51 → 52–59, rồi học lại với số cây × n(0–59)/n(0–51)). So sánh **hệ thống với hệ thống**: "
-             "scorecard 19 biến, GBM 310 biến.", "",
+             f"scorecard 19 biến, GBM {len(meta['lgbm']['features'])} biến.", "",
              "## Kết quả trên valid (tuần 60–74) — đọc 1 lần", "",
-             "| Mô hình | Biến | Gini valid (CI 95%) | Chênh vs LightGBM (paired CI) | Chênh vs scorecard (paired CI) | Gini 52–59 | Gini học 0–59 | O/E | Slope | Số cây | Thời gian học |",
-             "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|"]
+             "| Mô hình | Biến | Gini valid (CI 95%) | Chênh vs LightGBM (paired CI) | Chênh vs scorecard (paired CI · CI theo tuần) | Metric ổn định Kaggle | Gini 52–59 | Gini học 0–59 | O/E | Slope | Số cây | Thời gian học |",
+             "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|"]
     for r in t.itertuples():
         es = f"{r.gini_es_52_59:.3f}" if pd.notna(r.gini_es_52_59) else "—"
         fit = f"{r.gini_fit_0_59:.3f}" if pd.notna(r.gini_fit_0_59) else "—"
         lines.append(f"| {names[r.model]} | {r.n_features} | **{r.gini_valid:.3f}** ({r.ci_lo:.3f}–{r.ci_hi:.3f}) | "
                      f"{r.diff_vs_lgbm:+.3f} ({r.diff_vs_lgbm_lo:+.3f}…{r.diff_vs_lgbm_hi:+.3f}) | "
-                     f"{r.diff_vs_scorecard:+.3f} ({r.diff_vs_sc_lo:+.3f}…{r.diff_vs_sc_hi:+.3f}) | {es} | {fit} | "
+                     f"{r.diff_vs_scorecard:+.3f} ({r.diff_vs_sc_lo:+.3f}…{r.diff_vs_sc_hi:+.3f} · "
+                     f"{r.diff_vs_sc_wk_lo:+.3f}…{r.diff_vs_sc_wk_hi:+.3f}) | {r.gini_stability:.3f} | {es} | {fit} | "
                      f"{r.oe:.2f} | {r.slope:.2f} | {int(r.n_trees) if pd.notna(r.n_trees) else '—'} | "
                      f"{f'{r.fit_seconds:.0f} s' if pd.notna(r.fit_seconds) else '—'} |")
-    lines += ["", f"**Challenger được chọn: `{res['challenger']}`** — quy tắc khoá trước: {res['spec']['selection']['rule']} "
-              f"(margin {res['spec']['selection']['margin']}).", "",
+    if res["spec"].get("challenger_fixed"):
+        lines += ["", f"**Challenger: `{res['challenger']}`** — giữ lựa chọn của v1 (decision log #22), không chọn lại. "
+                  "XGBoost/CatBoost không học lại ở v2; kết quả v1 của chúng: `reports/v1/benchmark_report.md`.", ""]
+    else:
+        lines += ["", f"**Challenger được chọn: `{res['challenger']}`** — quy tắc khoá trước: {res['spec']['selection']['rule']} "
+                  f"(margin {res['spec']['selection']['margin']}).", ""]
+    lines += ["Metric ổn định Kaggle = trung bình Gini tuần + 88·min(0, độ dốc) − 0,5·độ lệch chuẩn phần dư (tuần ít ca vỡ "
+              "nợ → nhiễu lớn ở mẫu 20%). CI theo tuần = rút lại cả tuần (rộng hơn, trung thực hơn CI theo hồ sơ).", "",
               "## Bad rate theo decile rủi ro (1 = thấp nhất)", "", "| Decile | Scorecard | LightGBM |", "|---:|---:|---:|"]
     lines += [f"| {i} | {r.scorecard:.2%} | {r.lgbm:.2%} |" for i, r in res["deciles"].iterrows()]
     cr = res["cross"]

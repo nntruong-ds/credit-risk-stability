@@ -1,0 +1,33 @@
+# Tiêu chí đạt/không đạt cho LẦN ĐỌC OOT DUY NHẤT (Bước 9). Viết và khoá (sha256 trong reports/benchmark_freeze.txt)
+# TRƯỚC khi chấm valid ở Bước 7 — để không ai chỉnh ngưỡng sau khi đã thấy kết quả.
+# Chốt sau thảo luận validator + trưởng phòng rủi ro + ML engineer + red team (huong_dan_du_an_1.md, PHẦN H).
+version: 1
+scope: {models: [champion, challenger], data: full_100pct, read_oot: once}
+
+# Ngưỡng TƯƠNG ĐỐI so với Gini valid của CHÍNH mô hình đó trên bản full (điền máy móc sau khi chạy full, khoá lại trước OOT).
+# Vì sao không đặt số cố định: số trên mẫu 20% có sai số ±0,03; ngưỡng tương đối không phụ thuộc mẫu nào.
+ref: gini_valid_full
+
+discrimination:                       # BINDING
+  pass: "gini >= 0.90*ref"            # giữ được ≥ 90% khả năng phân biệt khi sang giai đoạn sau
+  amber: "0.80*ref <= gini < 0.90*ref"   # đạt nhưng phải ghi phát hiện; 90%/80% là quy ước nội bộ, không phải chuẩn
+  fail: "gini < 0.80*ref"
+  monthly: {min_bad: 30, amber_if: "gini_month < 0.75*ref"}   # tháng < 30 ca vỡ nợ: chỉ báo cáo
+
+calibration:
+  oe_raw: {ok: [0.8, 1.2], else: recalibrate_intercept}   # lệch MỨC (dự kiến ~0,6 vì OOT vỡ nợ 2,07%) → chỉnh intercept, KHÔNG phải fail
+  slope: {pass: [0.8, 1.2], amber: [0.7, 1.3], else: fail}  # BINDING: lệch HÌNH DẠNG → phải học lại mô hình
+
+stability:
+  psi_score_vs_train_0_59: {green: 0.10, red: 0.25, red_action: explain_with_csi}   # quy ước kinh nghiệm
+
+champion_challenger:                  # BINDING — chỉ là KHUYẾN NGHỊ đổi, kèm chi phí giải thích
+  recommend_switch_if_all:
+    - challenger_not_fail
+    - "paired_ci_lo(gini_chal - gini_champ) >= 0.02"
+    - "ci_hi(br_swap_in - br_swap_out) < 0"    # cùng tỷ lệ duyệt, theo cut-off chốt ở Bước 8
+  else: keep_champion                 # CI chứa 0 = "chưa đủ bằng chứng", không phải "hai mô hình bằng nhau"
+
+bootstrap: {n: 500, seed: 42}
+report_only: [grade_jeffreys, drop_last_4_8_weeks, excl_weeks_77_79, weekly_block_bootstrap, segments_age_gender_new_repeat, pd_x1.44]
+on_fail: {tune_on_oot: never, log: decision_log, options: [keep_champion, recalibrate, retrain_next_cycle]}

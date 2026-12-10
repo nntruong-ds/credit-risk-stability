@@ -1,0 +1,74 @@
+seed: 42
+
+paths:
+  raw: data/raw/parquet_files/train
+  feature_definitions: data/raw/feature_definitions.csv
+  duckdb: data/interim/credit.duckdb
+  features: data/processed/features.parquet
+  categorical_map: data/processed/categorical_map.json
+  reports: reports
+
+duckdb:
+  memory_limit: 6GB         # máy 15 GB RAM — chừa chỗ cho Python/LightGBM
+  threads: 8
+
+dev_sample_mod: 5           # dev trên 20% case_id (hash % 5 = 0); null khi chạy full
+
+split:
+  train_weeks: [0, 59]
+  valid_weeks: [60, 74]
+  oot_weeks: [75, 91]       # chỉ đọc trong `make oot`
+
+features:
+  n_chunks: 16             # gộp depth 1 theo 16 lô case_id → vừa RAM 15 GB
+
+categorical:
+  min_count: 100
+
+scorecard:                  # Bước 6 — chốt sau thảo luận 3 vai + red team (PHẦN G)
+  # không lọc sơ bộ: binning 312 biến chỉ mất ~15 giây; smoke_importance đã nhiễm valid nên không dùng
+  min_bin_size: 0.05        # mỗi bin ≥ 5% hồ sơ
+  max_n_prebins: 20
+  monotonic_trend: auto_asc_desc   # WoE tăng hoặc giảm đều (mặc định "auto" cho phép hình đỉnh/đáy)
+  metric_missing: empirical # bin Missing nhận WoE theo bad rate thật (0 = coi thiếu dữ liệu là rủi ro trung bình)
+  n_jobs: 4
+  iv_min: 0.02
+  iv_review: 0.5            # IV > 0.5 → kiểm tra rò rỉ
+  stability_min_bad: 30     # so thứ tự bad rate chỉ trên bin có ≥ 30 ca vỡ nợ ở cả hai giai đoạn
+  stability_iv_ratio: 0.5   # IV(45–59) / IV(0–44) < 0,5 → loại
+  stability_psi_max: 0.25   # PSI phân bố bin 0–44 vs 45–59 > 0,25 → loại (thêm sau lỗi đổi bảng mã, decision log #19)
+  corr_max: 0.7             # tương quan trên WoE
+  forward_max_steps: 25
+  k_tolerance: 0.005        # chọn K nhỏ nhất có Gini kiểm ≥ đỉnh − 0,005
+  reason_min_loss: 5        # lý do từ chối chỉ tính biến mất ≥ 5 điểm (¼ PDO)
+  reason_reference: mean    # điểm mất so với điểm TRUNG BÌNH train (max làm 84% hồ sơ valid có cùng 2 lý do, xem PHẦN G)
+  pdo: 20
+  base_score: 600
+  base_odds: 50
+
+lgbm:
+  learning_rate: 0.03
+  num_leaves: 64
+  min_child_samples: 200
+  early_stopping_rounds: 200
+  # KHÔNG đặt is_unbalance / scale_pos_weight
+
+economics:                  # GIẢ ĐỊNH — ghi nguồn từng thành phần trong README
+  margin_grid: [0.03, 0.05, 0.08, 0.10, 0.15, 0.20]
+  lgd_grid: [0.45, 0.55, 0.65, 0.75, 0.85]
+  base_margin: 0.10         # Bước 8: lãi gộp trung vị = annuity×pmtnum/credamount − 1 = 0,256 (train, kỳ hạn TV 12 tháng);
+                            # trừ chi phí vốn 8–10%/năm × 0,55 × n/12 và vận hành 5% (GIẢ ĐỊNH) → ròng ~0,16;
+                            # lấy ~2/3 (0,10) để bù trả trước hạn, thu hồi nợ, kỳ hạn target chưa công bố
+  base_lgd: 0.65
+  approval_step: 0.01
+
+cutoff:                     # điền ở Bước 8, không sửa sau đó
+  scorecard_score: 541.5     # Bước 8 (10/12, mẫu 20%): duyệt nếu điểm ≥ 541,5 ⇔ PD hiệu chỉnh < 13,3% (PD hoà vốn); nguồn models/calibration.json
+  lgbm_pd: 0.172             # PD LightGBM đã hiệu chỉnh cho CÙNG tỷ lệ duyệt valid (96,5%) — chỉ dùng cho swap-set Bước 9
+
+evaluation:
+  bootstrap_iters: 500
+
+monitoring:
+  psi_warn: 0.10
+  psi_alert: 0.25

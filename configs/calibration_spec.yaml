@@ -29,3 +29,11 @@ challenger_rule: "lgbm_pd = ngưỡng PD đã hiệu chỉnh của LightGBM cho 
 # trước mọi điều chỉnh trên OOT. Dự kiến ≈ 2,07% / 3,33% ≈ 0,62 → kích hoạt recalibrate_intercept (khuyến nghị chu kỳ sau),
 # cut-off và swap-set giữ nguyên.
 oe_raw_definition: calibrated_production_pd_before_any_oot_adjustment
+
+# v2 (10/12, decision log #26): dữ liệu point-in-time; quy tắc trên GIỮ NGUYÊN. Bổ sung (chỉ công khai / chặt hơn):
+# - Mức neo tuần 0–74 có chứa valid (~9% số hồ sơ) → valid góp vào intercept; ghi rõ, không gọi là "không neo valid".
+# - Rà soát R.3.5: thang hạng v1 lệch hình chữ S (5/8 hạng ngoài CI Jeffreys, thấy cả trên train). Không hiệu chỉnh lại
+#   trên valid; báo cáo số hạng ngoài CI; kiểm từng hạng trên OOT (chỉ báo cáo).
+# - Luật quyết định duy nhất: điểm scorecard ≥ scorecard_score (điểm làm tròn theo bin); mọi số duyệt/từ chối tính theo điểm.
+# - Câu "Dự kiến ≈ 0,62" ở trên được viết khi ĐÃ biết tỷ lệ vỡ nợ OOT tổng (2,07%, đọc ở Bước 2) — xem valid_usage_log.
+version_note: "v2 point-in-time, lần đọc valid #15"

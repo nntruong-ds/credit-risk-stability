@@ -62,6 +62,12 @@ def cfg(tmp_path, monkeypatch):
             extra = (f", CASE WHEN g0 = 2 THEN {_date(f'({decision}) + INTERVAL 5 DAY')} "
                      f"ELSE {_date(f'({decision}) - INTERVAL 10 DAY')} END AS creationdate_885D, "
                      f"CASE WHEN g0 = 0 THEN 'D' ELSE 'K' END AS status_219L")
+        if name.startswith("train_credit_bureau_a_1"):
+            # g0 = 0: hợp đồng mở 100 ngày trước → giữ; g0 = 1: mở ĐÚNG ngày quyết định → bỏ (strict <);
+            # g0 = 2: hợp đồng đã đóng nhưng bắt đầu 3 ngày SAU quyết định → bỏ
+            extra = (f", CASE WHEN g0 = 0 THEN {_date(f'({decision}) - INTERVAL 100 DAY')} "
+                     f"WHEN g0 = 1 THEN {_date(decision)} END AS dateofcredstart_739D, "
+                     f"CASE WHEN g0 = 2 THEN {_date(f'({decision}) + INTERVAL 3 DAY')} END AS dateofcredstart_181D")
         con.execute(f"""
             COPY (SELECT range AS case_id{groups},
                          random() AS amount_{shard}A,

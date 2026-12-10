@@ -1,0 +1,31 @@
+# Bước 8 — hiệu chỉnh PD + thang 8 hạng + cut-off. KHOÁ (sha256 → reports/step8_freeze.txt) TRƯỚC khi đọc valid lần #12.
+# Chốt sau thảo luận validator + trưởng phòng chính sách tín dụng + engineer + red team (huong_dan_du_an_1.md, PHẦN I).
+models: [scorecard, lgbm]
+
+# MỨC: neo vào tỷ lệ vỡ nợ bình quân của tuần 0–74 (theo số hồ sơ) — "bình quân lịch sử có sẵn", không phải TTC.
+# Không neo valid (3,60%: trùng đỉnh giai đoạn vỡ nợ cao), không bao giờ neo OOT. Neo valid + PD×1,44 chỉ báo cáo.
+anchor: {weeks: [0, 74], weight: cases}
+
+# HÌNH DẠNG: slope b của hồi quy y ~ logit(p) trên valid (ngoài mẫu; trong train LightGBM có slope 1,83 vì đã học tuần đó).
+slope_rule:
+  intercept_only_if_abs_dev_le: 0.10   # |b − 1| ≤ 0,10 → chỉ dịch intercept (b = 1)
+  platt_band: [0.8, 1.2]               # còn lại trong dải → Platt: giữ b, giải lại a theo mức neo
+  else: stop                           # ngoài dải → dừng, ghi decision log (lỗi mô hình, không che bằng hiệu chỉnh)
+clip: 1.0e-6
+
+# Thang hạng CHUNG cho 2 mô hình, dải PD cố định trên thang log (tỷ số ~1,7). Hạng 1 = rủi ro thấp nhất.
+master_scale_edges: [0.005, 0.009, 0.015, 0.025, 0.04, 0.07, 0.12]
+grade_share: {min: 0.03, max: 0.30}   # kiểm trên phân bố PD valid (chỉ X): hạng < 3% → gộp với hạng kề nhỏ hơn; > 30% → ghi chú
+
+# CUT-OFF: chỉ theo lợi nhuận. PD* = margin / (margin + LGD) với economics.base_margin, economics.base_lgd (config.yaml).
+# Duyệt nếu PD đã hiệu chỉnh của scorecard < PD*. Tỷ lệ duyệt trên valid là ĐẦU RA, không chọn.
+cutoff_rule: breakeven_pd
+review_zone_pp: 2.5                   # vùng thẩm định thủ công: ±2,5 điểm tỷ lệ duyệt quanh cut-off (~5% hồ sơ)
+approval_step: 0.01
+report_only: {approved_bad_rate_cap: 0.03, stress_factor: 1.44, anchor_valid: true}
+challenger_rule: "lgbm_pd = ngưỡng PD đã hiệu chỉnh của LightGBM cho CÙNG tỷ lệ duyệt valid với scorecard (swap-set Bước 9)"
+
+# Làm rõ (không sửa oot_acceptance.yaml đã khoá): 'oe_raw' = O/E của PD SẢN XUẤT đã hiệu chỉnh ở Bước 8/8b,
+# trước mọi điều chỉnh trên OOT. Dự kiến ≈ 2,07% / 3,33% ≈ 0,62 → kích hoạt recalibrate_intercept (khuyến nghị chu kỳ sau),
+# cut-off và swap-set giữ nguyên.
+oe_raw_definition: calibrated_production_pd_before_any_oot_adjustment

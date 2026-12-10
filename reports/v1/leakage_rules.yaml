@@ -1,0 +1,73 @@
+# Bước 5 — Pha A: quy tắc leakage audit, CHỐT TRƯỚC KHI NHÌN NHÃN.
+# Phân loại chỉ dựa trên tên cột + mô tả trong feature_definitions.csv (không dùng target, không dùng valid/OOT).
+# Sau khi chạy Pha A, hash của file này được ghi vào reports/audit_freeze.txt trước khi chạy Pha B.
+# Phương án chốt sau thảo luận 3 chuyên gia + phản biện (xem huong_dan_du_an_1.md, PHẦN F).
+
+version: 1
+frozen_on: 2026-12-08
+
+# ---------------------------------------------------------------------------------------------
+# R1–R3: cột ngày (đã đổi thành "số ngày trước quyết định"; âm = sau quyết định).
+# Tên gốc = tên cột Kaggle sau khi bỏ tiền tố days_ / <bảng>_mindays_ / <bảng>_maxdays_.
+# Kiểm chứng bằng dữ liệu (không dùng nhãn): mọi giá trị âm đều chỉ lệch tối đa ~14 ngày
+# → dữ liệu được chụp trong ~2 tuần sau ngày quyết định.
+# ---------------------------------------------------------------------------------------------
+date_classes:
+  # R1 — A: ngày kế hoạch / kỳ hạn ghi trong hợp đồng, biết trước lúc quyết định → GIỮ nguyên dấu
+  planned:
+    - dateofcredend_289D          # ngày kết thúc dự kiến, hợp đồng đang chạy (bureau A)
+    - contractmaturitydate_151D   # ngày đáo hạn hợp đồng đang chạy (bureau B)
+    - contractenddate_991D        # ngày đáo hạn tiền gửi
+    - firstdatedue_489D           # ngày đến hạn kỳ đầu
+  # R2 — B: ngày cập nhật / xử lý dữ liệu, không mang thông tin rủi ro → LOẠI cột ngày;
+  #          giữ các giá trị khác của bản ghi vì độ trễ ≤ 14 ngày (trễ hành chính)
+  metadata:
+    - refreshdate_3813885D
+    - lastupdate_1112D
+    - lastupdate_260D
+    - lastupdate_388D
+    - responsedate_4917613D
+    - taxv12_responsedate_D
+    - recorddate_4527225D
+    - processingdate_168D
+    - deductiondate_4917603D
+    - assignmentdate_4955616D
+    - taxv12_assignmentdate_D
+  # R3 — C: mọi tên gốc còn lại = sự kiện quá khứ. Có giá trị âm nghĩa là sự kiện xảy ra SAU quyết định.
+
+past_event_max_negative_share: 0.01   # > 1% hồ sơ (có dữ liệu, tuần train) âm → loại cột
+past_event_recomputed:                # cột static_0 bị loại theo R3 nhưng đã TÍNH LẠI từ applprev_1 đã lọc
+  days_lastapplicationdate_877D: prev1_mindays_creationdate_885D
+  days_lastrejectdate_50D: prev1_mindays_reject_creationdate_885D
+recompute_min_match: 0.95             # chỉ ghi nhận "tính lại" nếu khớp ≥ 95% ở các hồ sơ không âm (±1 ngày)
+
+# ---------------------------------------------------------------------------------------------
+# R4–R5: độ phủ và missing trôi — đo TRONG train (không đụng valid/OOT)
+# ---------------------------------------------------------------------------------------------
+min_coverage_train: 0.05              # R4: < 5% hồ sơ train có dữ liệu → loại (vd riskassesment_302T, thuế v3)
+drift_windows: [[0, 14], [45, 59]]    # R5: so tỷ lệ missing đầu train với cuối train
+max_missing_drift: 0.30               # R5: chênh > 30 điểm % → loại (biến thành proxy thời gian)
+watch_missing_drift: 0.10             # 10–30 điểm → giữ, theo dõi PSI/CSI ở Bước 10
+
+# ---------------------------------------------------------------------------------------------
+# R6: mã ẩn a55475b1 — ở cột mà NaN thật < 1% và a55475b1 là giá trị phổ biến nhất → coi là NaN
+# ---------------------------------------------------------------------------------------------
+placeholder_value: a55475b1
+placeholder_max_true_nan: 0.01
+
+# ---------------------------------------------------------------------------------------------
+# R7: gắn tầng — không phải rò rỉ, nhưng không đưa vào A-score
+# ---------------------------------------------------------------------------------------------
+# Dấu hiệu gian lận (dùng chung điện thoại / email / giấy tờ / chỗ làm): mục tiêu khác (gian lận ≠ không trả được),
+# thay đổi nhanh → thuộc tầng quy tắc chống gian lận chạy TRƯỚC A-score. Loại khỏi CẢ scorecard và LightGBM
+# để hai mô hình so trên cùng bộ biến.
+fraud_rule_prefixes:
+  - clientscnt
+  - applicationcnt_361L
+  - applicationscnt_
+  - sellerplacecnt_
+  - sellerplacescnt_
+  - mobilephncnt_
+  - homephncnt_
+# Biến địa lý nhiều nhóm: > 50 giá trị được giữ trong categorical_map.json → quyết định ở Pha B (ablation)
+geo_max_categories: 50

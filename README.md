@@ -36,10 +36,11 @@ Dữ liệu Kaggle không nằm trong repo (`data/` bị `.gitignore`).
 - [x] Bước 2 — EDA theo thời gian
 - [x] Bước 3 — SQL feature engineering (depth 0 + 1; depth 2 chưa làm)
 - [x] Bước 4 — Chia theo thời gian (OOT khoá) + smoke test
-- [x] Bước 5 — Leakage audit (649 → 310 feature; quy tắc chốt trước khi nhìn nhãn, sha256 trong `reports/audit_freeze.txt`)
+- [x] Bước 5 — Leakage audit (649 → 300 feature ở bản v2; quy tắc chốt trước khi nhìn nhãn, sha256 trong `reports/audit_freeze.txt`)
 - [x] Bước 6 — Scorecard (19 biến, spec khoá trước khi đọc valid; Gini valid 0,581, CI 0,552–0,609)
-- [x] Bước 7 — LightGBM challenger + so sánh 4 mô hình (valid: LightGBM 0,673 vs scorecard 0,581, paired CI +0,075…+0,110; tiêu chí OOT khoá trước)
+- [x] Bước 7 — LightGBM challenger + so sánh 4 mô hình (valid v2: LightGBM 0,669 vs scorecard 0,581, chênh +0,088, CI theo tuần +0,061…+0,106; tiêu chí OOT khoá trước)
 - [x] Bước 8 — Calibration + cut-off theo lợi nhuận (neo mức 0–74 = 3,33%, chỉ dịch intercept; PD hoà vốn 13,3% ⇔ điểm ≥ 541,5; thang 8 hạng)
+- [x] Bước 8a — Rà soát trước OOT → **bản v2**: lọc point-in-time mọi bảng depth 1, bỏ 11 cột mô tả sự kiện sau quyết định, chạy lại Bước 5–8 không chọn lại gì (`make v2`; so sánh v1/v2 trong `reports/decision_log.md` #26–27, bản v1 ở `reports/v1/`)
 - [ ] Bước 9 — Kiểm định OOT
 - [ ] Bước 10 — Monitoring PSI/CSI
 - [ ] Bước 11 — API /score

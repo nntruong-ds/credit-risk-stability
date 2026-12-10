@@ -2,7 +2,9 @@
 
 Valid chỉ có **899 ca vỡ nợ** (mẫu 20%). Mỗi lần dùng valid để **chọn** một thứ gì đó, con số valid sau đó lạc quan hơn một chút.
 Nhật ký này ghi **mọi** lần đọc nhãn valid, để người thẩm định đếm được valid đã "gánh" bao nhiêu quyết định.
-OOT (tuần 75–91) **chưa đọc lần nào** — khoá bằng `OOTLockedError`.
+OOT (tuần 75–91): **chưa mô hình nào được chấm trên OOT**. Khoá bằng `OOTLockedError` trong `split.load()` (là quy ước trong code: `features.parquet` vẫn chứa nhãn OOT).
+
+**Đính chính 10/12 (rà soát PHẦN R):** nhãn OOT đã được đọc **một lần ở mức tổng** ở Bước 2/4, trước khi khoá: số hồ sơ 36.802, số vỡ nợ 760, tỷ lệ 2,07% (`eda_notes.md`, `split_summary.md`), cùng tỷ lệ missing của X theo tuần. Con số 2,07% sau đó được nhắc trong hai file đã khoá: `oot_acceptance.yaml` (dòng `oe_raw`) và `calibration_spec.yaml`. Bản ghi cũ "OOT chưa đọc lần nào" là không chính xác.
 
 | # | Ngày | Bước | Đọc để làm gì | Có dùng để CHỌN không? | Ghi chú |
 |---|---|---|---|---|---|
@@ -18,3 +20,6 @@ OOT (tuần 75–91) **chưa đọc lần nào** — khoá bằng `OOTLockedErro
 | 10 | 09/12 | 7 | Chấm 5 dòng benchmark (scorecard, LightGBM, XGBoost, CatBoost, LightGBM-19 biến) **1 lần**, sau khi khoá spec + tiêu chí OOT + mô hình (sha256 lúc 04:03:34) | **Có** — chọn challenger theo quy tắc khoá trước: LightGBM (0,673; max 3 GBM 0,673) | Bảng decile + bảng chéo quintile chỉ mô tả, chưa có cut-off |
 | 11 | 09/12 | 7 | Đồng thuận lý do từ chối scorecard vs LightGBM trên 20% hồ sơ valid điểm tệ nhất | Không — chỉ dùng X | 66% (CI 65–67%) so với 40% nếu ngẫu nhiên |
 | 12 | 10/12 | 8 | Chấm PD thô scorecard + LightGBM cho tuần 0–74 **1 lần** → `data/interim/preds_0_74.parquet` (spec khoá 15:04:18). Từ file này: slope (hình dạng), thang hạng, cut-off | **Có** — đo slope để chọn cách hiệu chỉnh (cả 2 ra "chỉ intercept"); tỷ lệ duyệt valid 96,5% là đầu ra của PD hoà vốn, không chọn | Mức PD neo vào tuần 0–74 (3,33%), không neo valid. Pha calibrate chạy lại 1 lần (lỗi code) chỉ đọc parquet, không đọc thêm valid |
+| 13 | 10/12 | 8a (v2) | Scorecard học lại trên dữ liệu point-in-time với **spec v1 giữ nguyên** (hash khớp), đọc valid 1 lần: Gini 0,581 (CI 0,552–0,609), O/E 1,13, kiểm đảo chiều WoE | Không — 0 biến đảo chiều; không chọn lại biến | Cam kết dùng v2 ghi trước (decision log #26). Pha B v2 chạy `--no-valid` (không có B4) |
+| 14 | 10/12 | 8a (v2) | Chấm scorecard v2 + LightGBM v2 (300 biến) + LightGBM-19 biến **1 lần** sau khi khoá (sha256 lúc 18:02:48): LightGBM 0,669 (v1 0,673), chênh vs scorecard +0,088 (CI theo tuần +0,061…+0,106) | Không — challenger giữ LightGBM theo #22 (`challenger_fixed`), XGBoost/CatBoost không học lại | Thêm metric ổn định Kaggle + CI theo tuần vào bảng |
+| 15 | 10/12 | 8a (v2) | Chấm PD thô v2 cho tuần 0–74 **1 lần** → `preds_0_74.parquet` (spec Bước 8 khoá 18:03:56). Từ file này: slope, thang hạng, cut-off | Có (như #12) — slope 0,97 / 1,03 → cả hai "chỉ intercept" theo luật cũ; cut-off là đầu ra của PD hoà vốn | Bản v1 của file: `data/interim/v1/`. Pha calibrate chạy lại 1 lần (sửa trình bày báo cáo), chỉ đọc parquet |

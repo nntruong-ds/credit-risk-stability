@@ -1,0 +1,44 @@
+# Nhóm lý do từ chối theo NGHIỆP VỤ (không theo nguồn dữ liệu). Dùng cho cả scorecard và LightGBM để so được với nhau.
+# Mỗi biến thuộc đúng 1 nhóm: liệt kê tay (vars) của mọi khối trước, rồi regex (patterns) theo thứ tự khối — khớp ĐẦU TIÊN thắng.
+# Một key có thể xuất hiện ở nhiều khối (để chen thứ tự ưu tiên regex).
+# customer_facing: false → chỉ dùng nội bộ, không đưa vào thư gửi khách (tuổi, học vấn…).
+groups:
+  - key: tre_han
+    label: "Lịch sử trễ hạn / nợ quá hạn"
+    customer_facing: true
+    vars: [avgdpdtolclosure24_3658938P, cba1_mean_dpdmax_139P, maxdpdtolerance_374P,
+           cba1_max_overdueamountmax2_14A, maxdbddpdtollast12m_3658940P]
+    patterns: []                       # chỉ biến liệt kê tay; regex trễ hạn đặt SAU khoan_vay để posfpd (FPD của điểm bán) không rơi vào đây
+  - key: khoan_vay
+    label: "Đặc điểm khoản vay đang xin"
+    customer_facing: true
+    vars: [pmtnum_254L]
+    patterns: ["^(posfpd|posfstqpd)", "^(credamount|annuity_780A|annuitynextmonth|downpmt|price|disbursed|credtype|cardtype|disbursementtype|inittransaction|interestrate|isbidproduct|isdebitcard|monthsannuity|paytype|twobodfilling|typesuite|maxannuity|equalitydataagreement|numinstls_657|eir_)"]
+  - key: nhan_khau
+    label: "Thông tin nhân khẩu (chỉ dùng nội bộ)"
+    customer_facing: false
+    vars: [pers1_mindays_birth_259D, prev1_first_education_1138M, pers1_first_education_927M, pers1_first_incometype_1044T,
+           pers1_first_relationshiptoclient_642T, education_1103M]
+    patterns: ["birth|education|maritalst|familystate|childnum|incometype|relationshiptoclient|language|housetype|housingtype|_role_|persontype|personindex|employ|industry|profession|maininc|occupationinc|description_5085714M|taxv12|safeguaranty|remitter|contaddr|registaddr|empladdr|district|type_25L|^pers1_n_rows"]
+  - key: tre_han                         # cùng nhóm với khối đầu, chỉ khác thứ tự ưu tiên
+    label: "Lịch sử trễ hạn / nợ quá hạn"
+    customer_facing: true
+    vars: []
+    patterns: ["dpd|overdue|late|withdpd|unpaid|debtoverdue|40dpd|tolerance"]
+  - key: quan_he
+    label: "Quan hệ vay trước đây với Home Credit"
+    customer_facing: true
+    vars: [prev1_mindays_reject_creationdate_885D, numinstpaidearly3d_3546850L, prev1_mean_tenor_203L]
+    patterns: ["^prev1_|^dep1_|^card1_|numinst|pctinst|cntpmts|cntincpaycont|commnoinc|numincomingpmts|numpmtchannel|^last|numinsttopaygr|deferredmnths|numactiverelcontr|numnotactivated|numrejects9m|mastercontr"]
+  - key: du_no
+    label: "Dư nợ và số tiền vay hiện tại"
+    customer_facing: true
+    vars: [cba1_mean_totalamount_996A]
+    patterns: ["instal|lnamt|debt|outstand|amount|credlmt|balance|annuity|instlamount|totalsettled|hisbal|residual|revolving|transactions"]
+  - key: lich_su
+    label: "Độ dài lịch sử và số lần tra cứu tín dụng"
+    customer_facing: true
+    vars: [cba1_maxdays_dateofcredstart_739D, cba1_max_numberofcontrsvalue_358L, days90_310L]
+    patterns: ["dateofcred|n_rows|numberofcontrs|^days\\d+_|numberofqueries|applications30d|quarter|numactivecred|numcontrs3months|has_cb|opencred|^cba1_|numberofinstls|periodicity|nominalrate|annualeffectiverate|firstdatedue"]
+other_label: "Khác"
+max_other_share: 0.20   # nhóm "khác" chiếm > 20% tổng |đóng góp| trên train → sửa regex TRƯỚC khi đọc valid

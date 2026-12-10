@@ -1,0 +1,62 @@
+# Bước 5 — soi tay SAU Pha B (file riêng, không sửa leakage_rules.yaml đã đóng băng).
+# Nguyên tắc: chỉ loại khi có lý do quy trình / thời gian kiểm chứng được bằng dữ liệu, KHÔNG loại vì AUC cao.
+# Mỗi dòng: pattern (khớp chuỗi con trong tên feature) + lý do + bằng chứng.
+
+drop:
+  - pattern: "dateyear_"
+    reason: "năm dương lịch tuyệt đối của lần trễ hạn tệ nhất → đồng hồ thời gian, tăng đều theo ngày quyết định"
+    evidence: "AV top 4–7; trung bình 2018,13 (tuần 0–14) → 2018,90 (tuần 45–59), cùng nhịp năm quyết định 2019,00 → 2019,42"
+  - pattern: "datemonth_"
+    reason: "tháng dương lịch đi kèm cột năm ở trên; tách khỏi năm thì không còn nghĩa 'cách đây bao lâu'"
+    evidence: "đi cặp với dateyear_; cải tiến sau: tính 'số tháng từ lần trễ tệ nhất tới quyết định' ở mức bản ghi depth-1"
+
+  # Lỗ hổng của R5 tìm ra nhờ B2: R5 chỉ đếm NULL, nhưng trường chưa điền lại được ghi là a55475b1.
+  # Áp lại đúng ngưỡng R5 (trôi > 30 điểm, tuần 0–14 vs 45–59) với "NULL hoặc a55475b1" → 5 trường dưới đây
+  # (loại cả cột first_ lẫn ndist_ của cùng trường). Đây là lần SỬA QUY TẮC duy nhất sau khi đóng băng.
+  - pattern: "financialinstitution_382M"
+    reason: "R5 mở rộng: trường bureau A chưa điền (a55475b1) ở đầu train, nguồn bắt đầu điền từ ~tuần 20"
+    evidence: "NULL+a55475b1: 94,7% (tuần 0–14) → 15,9% (45–59); AV đơn biến 0,90"
+  - pattern: "contractst_964M"
+    reason: "R5 mở rộng: cùng đợt đổi phiên bản bureau A như trên"
+    evidence: "NULL+a55475b1: 94,7% → 15,9%; AV đơn biến 0,90"
+  - pattern: "purposeofcred_874M"
+    reason: "R5 mở rộng: cùng đợt đổi phiên bản bureau A như trên"
+    evidence: "NULL+a55475b1: 94,7% → 15,9%; AV đơn biến 0,90"
+  - pattern: "classificationofcontr_400M"
+    reason: "R5 mở rộng: cùng đợt đổi phiên bản bureau A như trên"
+    evidence: "a55475b1: 69–75% (tuần 0–19) → 11% (50–59); số giá trị khác nhau 1,0 → 3,1; AV đơn biến 0,89"
+  - pattern: "postype_4733339M"
+    reason: "R5 mở rộng: loại điểm bán chỉ bắt đầu được ghi từ ~tuần 40"
+    evidence: "NULL+a55475b1: 100% (tuần 0–39) → 20% (50–59); AV đơn biến 0,82"
+
+  # Tìm ra khi chạy AV giữa hai cửa sổ LIỀN KỀ (30–44 vs 45–59: AUC 0,92), cột này đứng đầu gain.
+  # Cửa sổ liền kề là phân tích NGOÀI kế hoạch chốt trước (decision log #15).
+  - pattern: "datefirstoffer_1144D"
+    reason: "36% giá trị là 2 ngày mặc định của hệ thống (03/04/2008, 29/10/2007) → 'số ngày trước quyết định' = đồng hồ"
+    evidence: "21.578 + 17.658 / 108.043 hồ sơ train có dữ liệu; cải tiến sau: đổi 2 ngày đó thành NaN rồi dùng lại"
+
+  # Thêm 08/12 (Bước 6): ĐỔI BẢNG MÃ ngay trong train. Phát hiện khi xem phân bố lý do từ chối của scorecard trên valid
+  # (chỉ X, không nhãn); bằng chứng để loại lấy TRONG train. Áp cho cả scorecard lẫn LightGBM.
+  - pattern: "financialinstitution_591M"
+    reason: "đổi bảng mã: mã P204_66_73 (44% hồ sơ train) biến mất, mã mới b619fa46 xuất hiện từ ~tuần 52"
+    evidence: "b619fa46: 0% (tuần 0–49) → 50% (tuần 55–59), 47% valid; PSI danh mục tuần 0–44 vs 52–59 = 3,37 (biến khác ≤ 0,19); CSI của biến trong scorecard train→valid 2,25"
+
+# Đã soi và GIỮ: pers1_mindays_empl_employedfrom_271D — đứng cao trong AV nhưng ngày vào làm chỉ được ghi theo năm
+# (luôn là 15/01), không neo vào một ngày cố định → là thông tin thật, chỉ thô.
+
+# Chính sách (thêm 08/12, trước Bước 6): thuộc tính được bảo vệ — KHÔNG phải rò rỉ, loại vì lý do đạo đức/pháp lý
+# (tham chiếu thông lệ quốc tế: ECOA ở Mỹ, EU AI Act). Chi phí Gini được đo ở mục B5 của leakage_report.md.
+# Tuổi được giữ (thông lệ chấm điểm tín dụng cho phép dùng) nhưng báo cáo theo nhóm tuổi ở Bước 9.
+policy:
+  - pattern: "sex_738L"
+    reason: "thuộc tính được bảo vệ: giới tính"
+  - pattern: "gender_992L"
+    reason: "thuộc tính được bảo vệ: giới tính"
+
+# Giữ nhưng theo dõi PSI/CSI ở Bước 10 (đứng cao trong AV vì nguồn bureau thay đổi độ phủ, không phải rò rỉ)
+watch:
+  - has_cb                                  # 89,8% → 100% hồ sơ có bureau trong train
+  - cba1_n_rows                             # số hợp đồng bureau A trung bình 12,2 → 11,2
+  - cba1_ndist_financialinstitution_382M
+  - cba1_max_numberofcontrsvalue_358L
+  - days120_123L

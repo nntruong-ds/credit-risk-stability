@@ -49,3 +49,16 @@ def test_coverage_drift_fraud_geo_placeholder():
     assert geo["action_a"].iloc[0] == "geo_candidate"
     ph = decide(_stats(feature="c_1M", dtype="VARCHAR", coverage_train=0.999, mode_train="a55475b1"), RULES, {})
     assert ph["placeholder_to_nan"].iloc[0]
+
+
+def test_r3b_drops_companions_only_when_event_date_dropped():
+    stats = pd.concat([
+        _stats(feature="days_lastrejectdate_50D", date_class="C_past_event", neg_share_train=0.05),
+        _stats(feature="lastrejectreason_759M", dtype="VARCHAR"),
+        _stats(feature="days_lastapprdate_640D", date_class="C_past_event", neg_share_train=0.001),
+        _stats(feature="lastapprcredamount_781A"),
+    ], ignore_index=True)
+    out = decide(stats, RULES, {}).set_index("feature")
+    assert out.loc["lastrejectreason_759M", "action_a"] == "drop"
+    assert out.loc["lastrejectreason_759M", "reason_a"].startswith("R3b")
+    assert out.loc["lastapprcredamount_781A", "action_a"] == "keep"     # ngày của sự kiện không bị R3 loại

@@ -21,13 +21,18 @@ def gini(y, p) -> float:
 
 
 def ks(y, p) -> float:
-    """Khoảng cách lớn nhất giữa phân phối điểm của nhóm xấu và nhóm tốt."""
+    """Khoảng cách lớn nhất giữa phân phối điểm của nhóm xấu và nhóm tốt.
+
+    Chỉ so ở các NGƯỠNG điểm thật (cuối mỗi nhóm điểm bằng nhau): scorecard cho điểm nguyên nên rất nhiều hồ sơ
+    trùng điểm; so giữa một nhóm trùng điểm sẽ thổi phồng KS (sửa sau rà soát R.3.4).
+    """
     y, p = np.asarray(y), np.asarray(p)
-    order = np.argsort(p)
-    y = y[order]
+    order = np.argsort(p, kind="stable")
+    y, p = y[order], p[order]
     cum_bad = np.cumsum(y) / max(y.sum(), 1)
     cum_good = np.cumsum(1 - y) / max((1 - y).sum(), 1)
-    return float(np.max(np.abs(cum_bad - cum_good)))
+    last = np.r_[p[1:] != p[:-1], True]          # vị trí cuối của mỗi giá trị điểm
+    return float(np.max(np.abs(cum_bad[last] - cum_good[last])))
 
 
 def brier(y, p) -> float:
@@ -62,6 +67,50 @@ def paired_diff_ci(y, p_a, p_b, metric=gini, n: int = 500, seed: int = 42) -> di
     lo, hi = np.nanpercentile(diffs, [2.5, 97.5])
     return {"diff": metric(y, p_b) - metric(y, p_a), "lo": float(lo), "hi": float(hi),
             "significant": bool(lo > 0 or hi < 0)}
+
+
+def week_bootstrap_ci(y, p, weeks, metric=gini, n: int = 500, seed: int = 42,
+                      alpha: float = 0.05) -> tuple[float, float]:
+    """Như bootstrap_ci nhưng rút lại cả TUẦN (có hoàn lại) thay vì từng hồ sơ.
+
+    Hồ sơ cùng tuần chịu chung điều kiện (mùa vụ, chính sách), không độc lập → CI theo hồ sơ hẹp hơn thật.
+    """
+    y, p, weeks = map(np.asarray, (y, p, weeks))
+    groups = [np.flatnonzero(weeks == w) for w in np.unique(weeks)]
+    rng = np.random.default_rng(seed)
+    vals = []
+    for _ in range(n):
+        i = np.concatenate([groups[k] for k in rng.integers(0, len(groups), len(groups))])
+        vals.append(metric(y[i], p[i]))
+    lo, hi = np.nanpercentile(vals, [100 * alpha / 2, 100 * (1 - alpha / 2)])
+    return float(lo), float(hi)
+
+
+def week_paired_diff_ci(y, p_a, p_b, weeks, metric=gini, n: int = 500, seed: int = 42) -> dict:
+    """Chênh metric(B) − metric(A), rút lại theo TUẦN, cùng mẫu cho cả hai mô hình."""
+    y, p_a, p_b, weeks = map(np.asarray, (y, p_a, p_b, weeks))
+    groups = [np.flatnonzero(weeks == w) for w in np.unique(weeks)]
+    rng = np.random.default_rng(seed)
+    diffs = []
+    for _ in range(n):
+        i = np.concatenate([groups[k] for k in rng.integers(0, len(groups), len(groups))])
+        diffs.append(metric(y[i], p_b[i]) - metric(y[i], p_a[i]))
+    lo, hi = np.nanpercentile(diffs, [2.5, 97.5])
+    return {"diff": metric(y, p_b) - metric(y, p_a), "lo": float(lo), "hi": float(hi),
+            "significant": bool(lo > 0 or hi < 0)}
+
+
+def psi(expected, actual, eps: float = 1e-4) -> float:
+    """Population Stability Index giữa hai phân bố trên CÙNG các nhóm (bin / hạng / danh mục).
+
+    Đầu vào là nhãn nhóm của từng hồ sơ (vd số bin). NaN được coi là một nhóm riêng.
+    PSI = Σ (a − e) · ln(a / e); < 0,10 ổn định · 0,10–0,25 theo dõi · > 0,25 dịch mạnh.
+    """
+    e = pd.Series(expected).astype(str).value_counts(normalize=True)    # NaN → "nan" = một nhóm riêng
+    a = pd.Series(actual).astype(str).value_counts(normalize=True)
+    idx = e.index.union(a.index)
+    e, a = e.reindex(idx, fill_value=0).clip(lower=eps), a.reindex(idx, fill_value=0).clip(lower=eps)
+    return float(((a - e) * np.log(a / e)).sum())
 
 
 def by_period(df: pd.DataFrame, p, period: str = "WEEK_NUM") -> pd.DataFrame:

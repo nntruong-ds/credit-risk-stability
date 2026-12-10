@@ -3,7 +3,7 @@ PY   := .venv/bin/python
 COMP := home-credit-credit-risk-model-stability
 RAW  := data/raw
 
-.PHONY: setup download data features split smoke audit-a audit scorecard benchmark-train benchmark step8 test
+.PHONY: setup download data features split smoke audit-a audit scorecard benchmark-train benchmark step8 v2 test
 
 ## Bước 0: tạo môi trường đúng phiên bản đã pin
 setup:
@@ -56,6 +56,17 @@ benchmark:
 
 ## Bước 8: khoá spec → chấm PD tuần 0–74 (đọc valid 1 lần) → hiệu chỉnh + thang hạng + cut-off → reports/calibration_report.md
 step8:
+	$(PY) -m crs.models.calibrate freeze
+	$(PY) -m crs.models.calibrate predict
+	$(PY) -m crs.models.calibrate calibrate
+
+## Bản v2 (rà soát PHẦN R, decision log #26): lọc point-in-time mọi bảng depth 1 + quy tắc R3b, rồi chạy lại
+## Bước 5–8 KHÔNG chọn lại gì (spec scorecard, tham số LightGBM, luật hiệu chỉnh giữ nguyên). Đọc valid 3 lần (#13–#15).
+v2: features audit-a
+	$(PY) -m crs.audit.leakage --no-valid
+	$(PY) -m crs.models.scorecard refit
+	$(PY) -m crs.models.benchmark train
+	$(PY) -m crs.models.benchmark score
 	$(PY) -m crs.models.calibrate freeze
 	$(PY) -m crs.models.calibrate predict
 	$(PY) -m crs.models.calibrate calibrate

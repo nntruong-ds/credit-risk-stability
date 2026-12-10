@@ -33,4 +33,3 @@ def set_seed(seed: int) -> None:
     """Một seed cho mọi nguồn ngẫu nhiên → chạy lại ra đúng kết quả cũ."""
     random.seed(seed)
     np.random.seed(seed)
-    os.environ["PYTHONHASHSEED"] = str(seed)

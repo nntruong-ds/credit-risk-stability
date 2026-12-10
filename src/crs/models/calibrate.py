@@ -27,7 +27,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 
 from crs.audit.leakage import apply_placeholder  # noqa: E402
-from crs.business.cutoff import (approval_at, breakeven_pd, logit, pd_at_approval, pd_to_score,  # noqa: E402
+from crs.business.cutoff import (breakeven_pd, logit, pd_at_approval, pd_to_score,  # noqa: E402
                                  profit_curve, profit_grid, review_zone)
 from crs.config import ROOT, load_config  # noqa: E402
 from crs.evaluate.metrics import gini, oe  # noqa: E402
@@ -143,7 +143,8 @@ def freeze() -> str:
         with FREEZE.open("a", encoding="utf-8") as fh:
             fh.write(f"Chạy lại lúc {datetime.now():%Y-%m-%d %H:%M:%S}: hash khớp bản khoá gốc\n")
     else:
-        lines = [f"Bước 8 khoá lúc {datetime.now():%Y-%m-%d %H:%M:%S} — trước khi đọc valid (lần #12)"] + hashes
+        note = yaml.safe_load(SPEC_PATH.read_text(encoding="utf-8")).get("version_note", "v1, lần #12")
+        lines = [f"Bước 8 khoá lúc {datetime.now():%Y-%m-%d %H:%M:%S} — trước khi đọc valid ({note})"] + hashes
         FREEZE.write_text("\n".join(lines) + "\n", encoding="utf-8")
     return FREEZE.read_text(encoding="utf-8")
 
@@ -223,16 +224,18 @@ def calibrate_phase(cfg: dict) -> dict:
 
     # ---- cut-off theo lợi nhuận (scorecard quyết định)
     pd_star = breakeven_pd(eco["base_margin"], eco["base_lgd"])
-    rate = approval_at(va["pd_scorecard"], pd_star)
     factor = sc["pdo"] / np.log(2)
     offset = sc["base_score"] - factor * np.log(sc["base_odds"])
     c = cal["scorecard"]
     p_raw_star = float(apply_calibration([pd_star], -c["a"] / c["b"], 1 / c["b"])[0])   # đảo hiệu chỉnh: PD* → PD thô
     score_cut = float(pd_to_score(p_raw_star, offset, factor))
+    # MỘT luật quyết định duy nhất: điểm (đã làm tròn theo bin) ≥ điểm cut. Điểm làm tròn lệch PD vài điểm, nên
+    # "PD < PD*" và "điểm ≥ cut" khác nhau ở vài chục hồ sơ (rà soát R.3.5) → mọi số duyệt/từ chối tính theo điểm.
+    approved = (va["score_scorecard"] >= score_cut).to_numpy()
+    rate = float(approved.mean())
     zone = review_zone(va["pd_scorecard"], pd_star, spec["review_zone_pp"])
     in_zone = va["pd_scorecard"].between(*zone, inclusive="left")
     lgbm_pd = pd_at_approval(va["pd_lgbm"], rate)
-    approved = va["pd_scorecard"] < pd_star
     curve = profit_curve(y_va, va["pd_scorecard"], va["ead"].fillna(va["ead"].median()), eco["base_margin"], eco["base_lgd"],
                          spec["approval_step"])
     grid = profit_grid(y_va, va["pd_scorecard"], va["ead"].fillna(va["ead"].median()), eco["margin_grid"], eco["lgd_grid"])
@@ -241,7 +244,8 @@ def calibrate_phase(cfg: dict) -> dict:
     exp_profit = ((1 - va["pd_scorecard"]) * eco["base_margin"] - va["pd_scorecard"] * eco["base_lgd"])[approved].dot(ead[approved])
     exp_profit_stress = ((1 - stress) * eco["base_margin"] - stress * eco["base_lgd"])[approved].dot(ead[approved])
 
-    cutoff = {"pd_star": pd_star, "approval_valid": rate, "scorecard_score": score_cut, "lgbm_pd": lgbm_pd,
+    cutoff = {"pd_star": pd_star, "approval_valid": rate, "rule": "score_scorecard >= scorecard_score",
+              "disagree_pd_vs_score": int(((va["pd_scorecard"] < pd_star).to_numpy() != approved).sum()), "scorecard_score": score_cut, "lgbm_pd": lgbm_pd,
               "review_zone_pd": list(zone), "review_zone_share": float(in_zone.mean()),
               "review_zone_n": int(in_zone.sum()), "review_zone_bad": int(va.loc[in_zone, "target"].sum()),
               "approved_bad_rate": float(y_va[approved].mean()), "rejected_bad_rate": float(y_va[~approved].mean()),
@@ -261,7 +265,9 @@ def calibrate_phase(cfg: dict) -> dict:
     rel = {(m, k): reliability(y_va, va[col]) for m in spec["models"] for k, col in (("thô", f"p_{m}"), ("hiệu chỉnh", f"pd_{m}"))}
     plot_reliability(rel, reports / "figures" / "08_reliability.png")
     plot_profit(curve, pd_star, rate, reports / "figures" / "08_profit_curve.png")
-    return {**out, "grades": grades, "too_big": too_big, "curve": curve, "grid": grid, "rel": rel, "va": va, "spec": spec,
+    best = curve["profit_realised"].max()
+    near = curve.loc[curve["profit_realised"] >= best - 0.02 * abs(best), "approval"]
+    return {**out, "flat": (float(near.min()), float(near.max())), "grades": grades, "too_big": too_big, "curve": curve, "grid": grid, "rel": rel, "va": va, "spec": spec,
             "gini": {m: (gini(y_va, va[f"p_{m}"]), gini(y_va, va[f"pd_{m}"])) for m in spec["models"]},
             "oe": {m: (oe(y_va, va[f"p_{m}"]), oe(y_va, va[f"pd_{m}"]), oe(tr["target"], tr[f"pd_{m}"])) for m in spec["models"]}}
 
@@ -316,9 +322,10 @@ def write_report(cfg: dict, res: dict) -> Path:
         lines.append(f"| {m} | {c['slope_valid']:.2f} ({c['slope_ci'][0]:.2f}–{c['slope_ci'][1]:.2f}) | {c['method']} | "
                      f"{c['a']:+.3f} | {c['b']:.2f} | {c['anchor']:.2%} ({c['anchor_bad']:,}/{c['anchor_n']:,}) | "
                      f"{g[0]:.3f} → {g[1]:.3f} | {o[0]:.2f} → {o[1]:.2f} | {o[2]:.2f} |")
-    lines += ["", "Hình: `reports/figures/08_reliability.png`. O/E valid sau hiệu chỉnh KHÔNG phải bằng chứng PD đúng: mức đã được neo "
-              "vào 3,33% (tuần 0–74) trong khi valid vỡ nợ 3,60% (nếu mô hình không 'thấy' valid rủi ro hơn thì O/E ≈ 1,08). "
-              "O/E của LightGBM ≈ 1 vì nhiều biến hơn nên tự nâng PD theo thành phần hồ sơ của valid.", "",
+    anchor, dr_va = next(iter(cal.values()))["anchor"], float(res["va"]["target"].mean())
+    lines += ["", f"Hình: `reports/figures/08_reliability.png`. O/E valid sau hiệu chỉnh KHÔNG phải bằng chứng PD đúng: mức đã được neo "
+              f"vào {anchor:.2%} (tuần 0–74, trong đó valid chiếm ~{res['va'].shape[0] / next(iter(cal.values()))['anchor_n']:.0%} số hồ sơ) "
+              f"trong khi valid vỡ nợ {dr_va:.2%} (nếu mô hình không 'thấy' valid rủi ro hơn thì O/E ≈ {dr_va / anchor:.2f}).", "",
               "## 2. Thang 8 hạng (dùng chung 2 mô hình) — valid", ""]
     if res["merge_log"]:
         lines += ["Gộp hạng: " + "; ".join(res["merge_log"]), ""]
@@ -329,12 +336,18 @@ def write_report(cfg: dict, res: dict) -> Path:
         lines += [f"| {r.grade} | {r.pd_from:.1%}–{r.pd_to:.1%} | {r.share:.1%} | {r.bad} | {r.pd_mean:.2%} | "
                   f"{r.bad_rate:.2%} ({r.ci_lo:.2%}–{r.ci_hi:.2%}) | {'✅' if r.pd_in_ci else '—'} |" for r in t.itertuples()]
         breaks = monotone_breaks(t)
-        lines += ["", f"Đơn điệu: {'; '.join(breaks) if breaks else 'bad rate tăng đều qua các hạng'}. "
-                  f"Hạng > 30% hồ sơ: {res['too_big'][m] or 'không có'}.", ""]
+        out_ci = t.loc[~t["pd_in_ci"], "grade"].tolist()
+        lines += ["", f"Thứ tự: {'; '.join(breaks) if breaks else 'bad rate tăng dần qua các hạng (đúng thứ tự)'}. "
+                  f"Hạng > 30% hồ sơ: {res['too_big'][m] or 'không có'}. "
+                  f"**Mức theo hạng: {len(out_ci)}/{len(t)} hạng có PD ngoài CI Jeffreys** ({out_ci or 'không có'}). "
+                  "Slope (một con số) không phát hiện được lệch theo đường cong; không hiệu chỉnh lại trên valid "
+                  "(sẽ là chọn theo valid) — công khai, kiểm lại từng hạng trên OOT (chỉ báo cáo).", ""]
     lines += ["## 3. Cut-off theo lợi nhuận (scorecard quyết định)", "",
               f"- Giả định: margin {eco['base_margin']}, LGD {eco['base_lgd']} → **PD hoà vốn {cut['pd_star']:.1%}**",
-              f"- Duyệt nếu PD scorecard < {cut['pd_star']:.1%} ⇔ **điểm ≥ {cut['scorecard_score']:.1f}** → tỷ lệ duyệt valid "
-              f"**{cut['approval_valid']:.1%}** (đầu ra, không chọn)",
+              f"- **Luật duy nhất: duyệt nếu điểm scorecard ≥ {cut['scorecard_score']:.1f}** (tương ứng PD < {cut['pd_star']:.1%}; "
+              f"điểm làm tròn theo bin nên {cut['disagree_pd_vs_score']} hồ sơ valid được quyết định khác nếu dùng PD) → tỷ lệ duyệt valid "
+              f"**{cut['approval_valid']:.1%}** (đầu ra, không chọn). Dữ liệu chỉ gồm khoản ĐÃ được duyệt, nên đây không phải "
+              "tỷ lệ duyệt trên hồ sơ nộp vào.",
               f"- Bad rate nhóm duyệt {cut['approved_bad_rate']:.2%} · nhóm từ chối {cut['rejected_bad_rate']:.2%}",
               f"- Vùng thẩm định thủ công (±{res['spec']['review_zone_pp']} điểm tỷ lệ duyệt): PD {cut['review_zone_pd'][0]:.1%}–"
               f"{cut['review_zone_pd'][1]:.1%}, {cut['review_zone_share']:.1%} hồ sơ ({cut['review_zone_n']:,} hồ sơ, "
@@ -342,7 +355,9 @@ def write_report(cfg: dict, res: dict) -> Path:
               f"- Challenger LightGBM ở **cùng tỷ lệ duyệt**: PD < {cut['lgbm_pd']:.1%}",
               f"- Lợi nhuận kỳ vọng / tổng dư nợ: {cut['expected_profit_per_ead']:+.3f}; kịch bản PD × 1,44: "
               f"{cut['expected_profit_stress_per_ead']:+.3f}; thực tế trên valid: {cut['realised_profit_per_ead']:+.3f} "
-              "(mọi con số lợi nhuận dựa trên margin/LGD GIẢ ĐỊNH)", "",
+              "(mọi con số lợi nhuận dựa trên margin/LGD GIẢ ĐỊNH)",
+              f"- Lợi nhuận thực tế (nhãn valid) nằm trong 2% của mức cao nhất khi tỷ lệ duyệt từ {res['flat'][0]:.0%} đến "
+              f"{res['flat'][1]:.0%} → cut-off nên hiểu là **một khoảng chính sách**, không phải 'điểm tối ưu' (không chỉnh theo valid).", "",
               "Hình: `reports/figures/08_profit_curve.png`. Bảng đầy đủ: `cutoff_curve.csv`.", "",
               "### Độ nhạy margin × LGD (tỷ lệ duyệt tại PD hoà vốn)", "",
               "| margin \\ LGD | " + " | ".join(f"{l:.2f}" for l in sorted(res["grid"]["lgd"].unique())) + " |",

@@ -4,12 +4,15 @@ Chạy:  python -m crs.audit.leakage        (hoặc `make audit`; cần chạy P
 B1  AUC đơn biến trên train — |AUC − 0,5| > 0,25 → đánh dấu, soi tay (AUC cao một mình không phải lý do loại)
 B2  Adversarial validation TRONG train (tuần 0–14 vs 45–59) — top 20 để soi, chỉ loại khi có lý do quy trình
 B3  Ablation biến địa lý: giữ / bỏ / frequency encoding, fold tuần 0–44 → 45–59, paired bootstrap
-B4  Smoke sau audit (CHỈ BÁO CÁO, không quay lại sửa quy tắc)
+B4  Smoke sau audit (CHỈ BÁO CÁO, không quay lại sửa quy tắc) — bỏ qua với `--no-valid` (bản v2: không đọc thêm valid)
+Trước khi chạy: kiểm hash của quy tắc + kết quả Pha A khớp audit_freeze.txt (sai → dừng). Sau khi chạy: ghi hash
+manual_review.yaml (quyết định soi tay sau khi nhìn nhãn) vào audit_freeze.txt.
 Đầu ra: reports/feature_audit.csv, reports/geo_ablation.csv, reports/leakage_report.md
 """
 from __future__ import annotations
 
 import json
+import sys
 from datetime import datetime
 from pathlib import Path
 
@@ -19,6 +22,7 @@ import pandas as pd
 import yaml
 from sklearn.metrics import roc_auc_score
 
+from crs.audit.rules import RULES_PATH, sha256
 from crs.config import ROOT, load_config, set_seed
 from crs.evaluate.metrics import bootstrap_ci, gini, paired_diff_ci
 from crs.features.build import META
@@ -142,10 +146,19 @@ def post_audit_smoke(train: pd.DataFrame, valid: pd.DataFrame, feats: list[str],
     return {"gini_train": gini(train["target"], pt), "gini_valid": gini(valid["target"], pv), "lo": lo, "hi": hi}
 
 
-def run(cfg: dict, n_boot: int | None = None) -> dict:
+def check_phase_a(reports: Path, rules_path: Path = RULES_PATH) -> None:
+    """Pha B chỉ được chạy khi quy tắc + kết quả Pha A còn đúng như lúc chốt (hash trong audit_freeze.txt)."""
+    text = (reports / "audit_freeze.txt").read_text(encoding="utf-8")
+    bad = [p.name for p in (rules_path, reports / "audit_phase_a.csv") if f"sha256 {p.name}: {sha256(p)}" not in text]
+    if bad:
+        raise SystemExit(f"Pha A đã thay đổi sau khi chốt: {bad} — chạy lại `make audit-a` trước, không chạy Pha B.")
+
+
+def run(cfg: dict, n_boot: int | None = None, read_valid: bool = True) -> dict:
     set_seed(cfg["seed"])
     n_boot = n_boot or cfg["evaluation"]["bootstrap_iters"]
     reports = Path(cfg["paths"]["reports"])
+    check_phase_a(reports)
     a = pd.read_csv(reports / "audit_phase_a.csv")
     placeholder = a.loc[a["placeholder_to_nan"], "feature"].tolist()
     keep_a = a.loc[a["action_a"] == "keep", "feature"].tolist()
@@ -165,12 +178,15 @@ def run(cfg: dict, n_boot: int | None = None) -> dict:
     b5 = policy_cost(train, keep_p, list(policy), cfg["seed"], n_boot)
 
     final = keep_p + (geo if choice == "keep" else [])
-    valid = apply_placeholder(load(cfg, "valid", columns=keep_a + geo), placeholder)
-    if choice == "freq":                          # mã hoá bằng tần suất học trên toàn train
-        for c in geo:
-            train[c], valid[c] = frequency_encode(train[c], train[c], valid[c])
+    b4 = None
+    if choice == "freq":
         final = keep_p + geo
-    b4 = post_audit_smoke(train, valid, final, cfg["seed"], n_boot)
+    if read_valid:
+        valid = apply_placeholder(load(cfg, "valid", columns=keep_a + geo), placeholder)
+        if choice == "freq":                      # mã hoá bằng tần suất học trên toàn train
+            for c in geo:
+                train[c], valid[c] = frequency_encode(train[c], train[c], valid[c])
+        b4 = post_audit_smoke(train, valid, final, cfg["seed"], n_boot)
 
     audit = (a.merge(b1, on="feature", how="left").merge(b2, on="feature", how="left"))
     audit["action"] = np.where(audit["feature"].isin(final), "keep",
@@ -182,6 +198,9 @@ def run(cfg: dict, n_boot: int | None = None) -> dict:
     audit.loc[audit["feature"].isin(watch), "watch_psi"] = True
     audit.to_csv(reports / "feature_audit.csv", index=False)
     b3.to_csv(reports / "geo_ablation.csv", index=False)
+    with (reports / "audit_freeze.txt").open("a", encoding="utf-8") as fh:
+        fh.write(f"Pha B chạy lúc {datetime.now():%Y-%m-%d %H:%M:%S} với sha256 {MANUAL_PATH.name}: {sha256(MANUAL_PATH)}"
+                 f"{'' if read_valid else ' (không đọc valid)'}\n")
     return {"audit": audit, "av_auc": av_auc, "av_auc_after": av_auc_after, "b3": b3, "b4": b4, "b5": b5,
             "choice": choice, "n_final": len(final), "placeholder": placeholder, "manual": manual, "policy": policy,
             "n_boot": n_boot}
@@ -195,6 +214,7 @@ def write_report(cfg: dict, res: dict) -> Path:
     steps = [("Bắt đầu", len(a))]
     left = len(a)
     for r, name in [("R2", "R2 ngày cập nhật/xử lý"), ("R3", "R3 sự kiện sau quyết định"),
+                    ("R3b", "R3b cột đi kèm sự kiện sau quyết định"),
                     ("R4", "R4 độ phủ train < 5%"), ("R5", "R5 missing trôi > 30 điểm")]:
         left -= int((rule == r).sum())
         steps.append((name, left))
@@ -236,10 +256,15 @@ def write_report(cfg: dict, res: dict) -> Path:
     lines += [f"| {r.option} | {r.gini_fit:.3f} | {r.gini_test:.3f} ({r.ci_lo:.3f}–{r.ci_hi:.3f}) | {r.gap:.3f} | "
               f"{r.diff_vs_keep:+.3f} ({r.diff_lo:+.3f}–{r.diff_hi:+.3f}) | {'✅' if r.chosen else ''} |" for r in b3.itertuples()]
     lines += ["", f"Quy tắc chọn: phương án đơn giản nhất (bỏ > tần suất > giữ) không thua 'giữ' quá {GEO_MAX_LOSS} Gini.", "",
-              "## B4 — Smoke sau audit (chỉ báo cáo, không dùng để sửa quy tắc)", "",
-              f"- {res['n_final']} feature · Gini train **{b4['gini_train']:.3f}** · Gini valid **{b4['gini_valid']:.3f}** "
-              f"(CI {b4['lo']:.3f}–{b4['hi']:.3f}) · khoảng cách {b4['gini_train'] - b4['gini_valid']:.3f}",
-              "- So với smoke Bước 4 (648 feature): Gini train 0,894 · valid 0,638 (CI 0,615–0,661) · khoảng cách 0,256", "",
+              "## B4 — Smoke sau audit (chỉ báo cáo, không dùng để sửa quy tắc)", ""]
+    if b4 is None:
+        lines += [f"- {res['n_final']} feature. **Không chạy** (bản v2, `--no-valid`): không đọc thêm valid; "
+                  "con số valid của v2 lấy ở Bước 6–8. Kết quả B4 của v1: `reports/v1/leakage_report.md`.", ""]
+    else:
+        lines += [f"- {res['n_final']} feature · Gini train **{b4['gini_train']:.3f}** · Gini valid **{b4['gini_valid']:.3f}** "
+                  f"(CI {b4['lo']:.3f}–{b4['hi']:.3f}) · khoảng cách {b4['gini_train'] - b4['gini_valid']:.3f}",
+                  "- So với smoke Bước 4 (648 feature): Gini train 0,894 · valid 0,638 (CI 0,615–0,661) · khoảng cách 0,256", ""]
+    lines += [
               "## B5 — Chi phí của việc bỏ thuộc tính được bảo vệ (học tuần 0–44, chấm tuần 45–59; không đọc valid)", "",
               "Bỏ: " + ", ".join(f"`{c}`" for c in res["policy"]) + " — lý do chính sách, không phải rò rỉ.", "",
               f"- Gini có giới tính {res['b5']['gini_with']:.3f} · không có {res['b5']['gini_without']:.3f} · "
@@ -253,7 +278,7 @@ def write_report(cfg: dict, res: dict) -> Path:
 
 def main() -> None:
     cfg = load_config()
-    res = run(cfg)
+    res = run(cfg, read_valid="--no-valid" not in sys.argv)
     print(write_report(cfg, res).read_text(encoding="utf-8"))
 
 

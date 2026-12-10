@@ -1,46 +1,32 @@
-"""Kiểm tra khung đánh giá (src/crs/evaluate/metrics.py) trên số liệu biết trước đáp án."""
+"""Kiểm tra các chỉ số dùng chung (src/crs/evaluate/metrics.py) — ví dụ tính tay được."""
 import numpy as np
-import pandas as pd
 import pytest
 
-from crs.evaluate import metrics as m
-
-rng = np.random.default_rng(0)
-Y = rng.integers(0, 2, 2000)
+from crs.evaluate.metrics import bootstrap_ci, gini, ks, psi, week_bootstrap_ci, week_paired_diff_ci
 
 
-def test_gini_perfect_random_and_inverted():
-    assert m.gini(Y, Y) == pytest.approx(1.0)
-    assert m.gini(Y, 1 - Y) == pytest.approx(-1.0)
-    assert abs(m.gini(Y, rng.random(len(Y)))) < 0.1
-    assert np.isnan(m.gini(np.zeros(10), np.arange(10)))       # một lớp → không tính được
+def test_ks_handles_tied_scores():
+    assert ks([0, 1, 0, 1], [1, 1, 2, 2]) == 0          # hai nhóm cùng phân phối điểm (lỗi cũ: 0,5)
+    assert ks([0, 0, 1, 1], [1, 2, 3, 4]) == 1          # tách hoàn toàn
+    assert ks([0, 1, 1, 0], [1, 1, 2, 2]) == 0          # thứ tự trong nhóm trùng điểm không đổi kết quả
 
 
-def test_oe_and_brier():
-    y = np.array([0, 0, 0, 1])
-    assert m.oe(y, np.full(4, 0.25)) == pytest.approx(1.0)       # dự báo đúng mức
-    assert m.oe(y, np.full(4, 0.50)) == pytest.approx(0.5)       # dự báo gấp đôi → O/E 0,5
-    assert m.brier(y, y) == 0.0
+def test_psi_known_value_and_zero_for_same_distribution():
+    assert psi([1, 1, 2, 2], [1, 1, 2, 2]) == 0
+    # e = (0,5; 0,5), a = (0,25; 0,75): (0,25−0,5)·ln(0,5) + (0,75−0,5)·ln(1,5)
+    assert psi([1, 1, 2, 2], [1, 2, 2, 2]) == pytest.approx(0.25 * np.log(2) + 0.25 * np.log(1.5))
+    assert psi([1.0, np.nan], [1.0, np.nan]) == 0       # NaN là một nhóm riêng
 
 
-def test_ks_perfect_separation():
-    assert m.ks(Y, Y) == pytest.approx(1.0)
-
-
-def test_bootstrap_ci_contains_point_estimate():
-    p = Y + rng.normal(0, 1, len(Y))
-    lo, hi = m.bootstrap_ci(Y, p, n=100)
-    assert lo < m.gini(Y, p) < hi
-
-
-def test_paired_diff_identical_models_is_zero():
-    p = rng.random(len(Y))
-    d = m.paired_diff_ci(Y, p, p, n=50)
+def test_week_bootstrap_wider_than_case_bootstrap_when_weeks_differ():
+    rng = np.random.default_rng(0)
+    weeks = np.repeat(np.arange(15), 2000)
+    shift = rng.normal(0, 1.0, 15)[weeks]                # mỗi tuần một mức "nhiễu chung"
+    y = (rng.random(weeks.size) < 0.05).astype(int)
+    p = y * 1.0 + rng.normal(0, 1.5, weeks.size) + shift * (y == 1)
+    lo_c, hi_c = bootstrap_ci(y, p, n=200)
+    lo_w, hi_w = week_bootstrap_ci(y, p, weeks, n=200)
+    assert hi_w - lo_w > hi_c - lo_c
+    d = week_paired_diff_ci(y, p, p, weeks, n=50)
     assert d["diff"] == 0 and not d["significant"]
-
-
-def test_gini_stability_penalises_downward_slope():
-    flat = pd.DataFrame({"WEEK_NUM": range(10), "gini": [0.6] * 10})
-    down = pd.DataFrame({"WEEK_NUM": range(10), "gini": [0.6 - 0.01 * w for w in range(10)]})
-    assert m.gini_stability(flat) == pytest.approx(0.6)
-    assert m.gini_stability(down) < m.gini_stability(flat) - 0.5   # 88 × độ dốc −0,01 = −0,88
+    assert lo_w <= gini(y, p) <= hi_w

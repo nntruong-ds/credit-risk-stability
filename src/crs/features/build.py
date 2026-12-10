@@ -44,11 +44,27 @@ DEPTH1 = {
 }
 # cột không phải feature: dùng để nối bảng, chia tập, hoặc là nhãn
 META = ["case_id", "WEEK_NUM", "target", "date_decision"]
-# Point-in-time (Bước 5): bỏ bản ghi được TẠO SAU ngày quyết định — lúc duyệt vay thật chưa thể biết.
-# applprev_1: 2,15% "hồ sơ cũ" có creationdate_885D > date_decision. NULL thì giữ (không biết ngày).
-ROW_FILTERS = {
-    "applprev_1": "(TRY_CAST(t.creationdate_885D AS DATE) <= b.date_decision OR t.creationdate_885D IS NULL)",
+# Point-in-time: bỏ bản ghi mà sự kiện BẮT ĐẦU từ ngày quyết định trở đi — lúc duyệt vay thật chưa thể biết.
+# Bước 5 chỉ lọc applprev_1 (và dùng <=). Bản v2 (rà soát PHẦN R, decision log #26) lọc mọi bảng depth 1 có ngày
+# sự kiện, so sánh STRICT < (hồ sơ tạo cùng ngày có thể chính là hồ sơ đang xét). NULL thì giữ (không biết ngày).
+# Không lọc theo ngày cập nhật/xử lý (refreshdate, lastupdate, recorddate…): đó là ngày chụp dữ liệu (quy tắc R2).
+# credit_bureau_a_1: mô tả Kaggle của 2 cột ngày bị đặt nhầm; kiểm bằng dữ liệu: _739D luôn đi cùng ngày kết thúc
+# hợp đồng ĐANG MỞ (_289D), _181D đi cùng ngày kết thúc hợp đồng ĐÃ ĐÓNG (_353D) → cả hai là ngày bắt đầu hợp đồng.
+EVENT_DATES = {
+    "applprev_1": ["creationdate_885D"],                              # ngày tạo hồ sơ cũ
+    "credit_bureau_a_1": ["dateofcredstart_739D", "dateofcredstart_181D"],
+    "credit_bureau_b_1": ["contractdate_551D"],                       # ngày ký hợp đồng đang mở
+    "deposit_1": ["openingdate_313D"],                                # ngày mở tài khoản tiền gửi
+    "debitcard_1": ["openingdate_857D"],                              # ngày mở thẻ
 }
+
+
+def row_filter(table: str, columns: list[str] | None = None) -> str | None:
+    """Điều kiện WHERE giữ bản ghi có mọi ngày sự kiện < ngày quyết định (hoặc không có ngày).
+    `columns`: cột thật có trong bảng (bỏ qua cột ngày không tồn tại, vd dữ liệu giả của test)."""
+    cols = [c for c in EVENT_DATES.get(table, []) if columns is None or c in columns]
+    conds = [f"(TRY_CAST(t.{c} AS DATE) < b.date_decision OR t.{c} IS NULL)" for c in cols]
+    return " AND ".join(conds) if conds else None
 # Feature tính thêm (Bước 5): thay cho cột tóm tắt static_0 có giá trị sau quyết định.
 # "Số ngày từ lần bị từ chối gần nhất" tính lại từ hồ sơ cũ ĐÃ LỌC (status D ≈ bị từ chối, xem PHẦN A2).
 EXTRA_AGGS = {
@@ -86,10 +102,11 @@ def depth1_sql(con: duckdb.DuckDBPyConnection, table: str, prefix: str, chunk: s
     """Câu SELECT gộp một bảng depth 1 về 1 dòng / case_id.
 
     JOIN với base (đã lấy mẫu) để: (1) có date_decision tính số ngày, (2) chỉ gộp hồ sơ trong mẫu.
-    `chunk` là điều kiện chọn một lô hồ sơ (xem build()); ROW_FILTERS áp thêm lọc point-in-time.
+    `chunk` là điều kiện chọn một lô hồ sơ (xem build()); row_filter() áp thêm lọc point-in-time.
     """
     body = ",\n           ".join(agg_exprs(con, table, prefix))
-    conds = [c for c in (ROW_FILTERS.get(table), chunk) if c]
+    existing = [r[0] for r in con.execute(f"DESCRIBE {table}").fetchall()]
+    conds = [c for c in (row_filter(table, existing), chunk) if c]
     where = ("WHERE " + "\n      AND ".join(conds)) if conds else ""
     return f"""SELECT t.case_id,
            {body}

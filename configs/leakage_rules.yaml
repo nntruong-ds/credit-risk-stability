@@ -3,8 +3,8 @@
 # Sau khi chạy Pha A, hash của file này được ghi vào reports/audit_freeze.txt trước khi chạy Pha B.
 # Phương án chốt sau thảo luận 3 chuyên gia + phản biện (xem huong_dan_du_an_1.md, PHẦN F).
 
-version: 1
-frozen_on: 2026-12-08
+version: 2
+frozen_on: 2026-12-10   # v1: 08/12. v2 thêm R3b (rà soát PHẦN R, decision log #26) — chỉ THÊM quy tắc, không nới quy tắc cũ
 
 # ---------------------------------------------------------------------------------------------
 # R1–R3: cột ngày (đã đổi thành "số ngày trước quyết định"; âm = sau quyết định).
@@ -40,6 +40,28 @@ past_event_recomputed:                # cột static_0 bị loại theo R3 nhưn
   days_lastapplicationdate_877D: prev1_mindays_creationdate_885D
   days_lastrejectdate_50D: prev1_mindays_reject_creationdate_885D
 recompute_min_match: 0.95             # chỉ ghi nhận "tính lại" nếu khớp ≥ 95% ở các hồ sơ không âm (±1 ngày)
+
+# R3b (v2) — cột ĐI KÈM một sự kiện static_0: nếu cột ngày của sự kiện bị R3 loại (sự kiện có thể xảy ra sau quyết định)
+# thì các cột mô tả CÙNG sự kiện (lý do, số tiền, loại hàng, trạng thái, số lần) cũng bị loại. Không dùng nhãn.
+# Thay thế: các cột prev1_first_* / prev1_mindays_* tính từ applprev_1 ĐÃ LỌC theo ngày (Bước 3, build.EVENT_DATES).
+past_event_companions:
+  days_lastrejectdate_50D:          # lần bị từ chối gần nhất
+    - lastrejectcommoditycat_161M
+    - lastrejectcommodtypec_5251769M
+    - lastrejectcredamount_222A
+    - lastrejectreason_759M
+    - lastrejectreasonclient_4145040M
+    - numrejects9m_859L             # số lần bị từ chối 9 tháng: đếm cả lần từ chối sau quyết định
+  days_lastapprdate_640D:           # lần được duyệt gần nhất
+    - lastapprcommoditycat_1041M
+    - lastapprcommoditytypec_5251766M
+    - lastapprcredamount_781A
+  days_lastapplicationdate_877D:    # hồ sơ gần nhất
+    - lastst_736L
+    - lastcancelreason_561M
+    - lastdependentsnum_448L
+    - lastotherinc_902A
+    - lastotherlnsexpense_631A
 
 # ---------------------------------------------------------------------------------------------
 # R4–R5: độ phủ và missing trôi — đo TRONG train (không đụng valid/OOT)
