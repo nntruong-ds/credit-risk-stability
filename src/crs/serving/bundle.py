@@ -8,6 +8,7 @@ Dựng bảng giống hệt split.load + apply_placeholder rồi gọi lại oot
 from __future__ import annotations
 
 import json
+from datetime import datetime
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -20,12 +21,14 @@ from crs.audit.rules import sha256
 from crs.config import ROOT
 from crs.features.categorical import OTHER
 from crs.models.benchmark import group_of
-from crs.models.scorecard import reason_codes
+from crs.models.scorecard import reason_codes, reason_reference
 from crs.oot import _last_block, _models, _rel, paths, score_frame
+from crs.split import load, view
 
 PLACEHOLDER = "a55475b1"
 MISSING_PREFIX = "Không có thông tin về "
 GENERIC_REASON = "Hồ sơ chưa đáp ứng tiêu chí thẩm định tín dụng tổng thể của ngân hàng"
+API_FREEZE = "api_freeze.txt"
 
 
 @dataclass
@@ -61,15 +64,25 @@ def group_labels(cfg: dict) -> dict[str, tuple[str, bool]]:
     return out
 
 
-def load_bundle(cfg: dict) -> Bundle:
-    """Nạp 1 lần. Từ chối khởi động nếu 6 file mô hình khác sha256 ở lần khoá OOT gần nhất (Bước 9)."""
+def frozen_groups(cfg: dict) -> dict[Path, list[Path]]:
+    """File khoá → các file API dùng phải trùng sha256 trong lần khoá gần nhất của file đó."""
     P = paths(cfg)
-    files = [P["mod"] / f for f in ("scorecard.pkl", "lgbm_0_59.txt", "benchmark_meta.json", "calibration.json")] + \
-            [Path(cfg["paths"]["categorical_map"]), P["rep"] / "feature_audit.csv"]
-    frozen = _last_block(P["freeze"].read_text(encoding="utf-8"))
-    bad = [_rel(f) for f in files if frozen.get(_rel(f)) != sha256(f)]
+    return {P["freeze"]: [P["mod"] / f for f in ("scorecard.pkl", "lgbm_0_59.txt", "benchmark_meta.json", "calibration.json")]
+                         + [Path(cfg["paths"]["categorical_map"]), P["rep"] / "feature_audit.csv"],          # Bước 9
+            P["step8b"]: [ROOT / "configs" / "calibration_spec.yaml", ROOT / "configs" / "reason_groups.yaml"],  # 8b
+            P["rep"] / API_FREEZE: [P["mod"] / "reason_reference.csv"]}                                         # Bước 11
+
+
+def load_bundle(cfg: dict) -> Bundle:
+    """Nạp 1 lần. Từ chối khởi động nếu BẤT KỲ file nào API dùng khác sha256 đã khoá (Bước 8b, 9, 11)."""
+    P = paths(cfg)
+    bad = []
+    for log, files in frozen_groups(cfg).items():
+        frozen = _last_block(log.read_text(encoding="utf-8")) if log.exists() else {}
+        bad += [_rel(f) for f in files if frozen.get(_rel(f)) != sha256(f)]
     if bad:
-        raise SystemExit(f"Mô hình khác bản đã kiểm định ở Bước 9: {bad} → không khởi động API")
+        raise SystemExit(f"File khác bản đã khoá: {bad} → không khởi động API (thiếu khoá lý do: `make api-freeze`)")
+    files = [f for fs in frozen_groups(cfg).values() for f in fs]
     card, booster, meta, cal, clip, placeholder = _models(cfg)
     gcfg = yaml.safe_load((ROOT / "configs" / "reason_groups.yaml").read_text(encoding="utf-8"))
     sc = list(card.binning_process_.variable_names)
@@ -83,6 +96,26 @@ def load_bundle(cfg: dict) -> Bundle:
                   pd.read_csv(P["mod"] / "reason_reference.csv", index_col=0)["reference_points"],
                   group_of(sc, gcfg), group_labels(gcfg), cfg["scorecard"]["reason_min_loss"], versions,
                   Path(cfg["paths"]["preds"]).parent / "api_audit.jsonl")
+
+
+def freeze_reference(cfg: dict) -> None:
+    """Khoá mốc lý do từ chối: TÍNH LẠI từ train (tuần 0–59) bằng scorecard đã khoá, phải trùng file rồi mới ghi sha256.
+    Mốc này sinh ở Bước 6 nhưng chưa nằm trong file khoá nào (rà soát PHẦN S) — nên chứng minh, không chỉ ghi hash."""
+    P = paths(cfg)
+    card, _, _, _, _, placeholder = _models(cfg)
+    feats = list(card.binning_process_.variable_names)
+    X = apply_placeholder(load(cfg, "train", columns=feats, with_target=False), placeholder)
+    ref = reason_reference(card, view(X, feats), "mean")
+    path = P["mod"] / "reason_reference.csv"
+    saved = pd.read_csv(path, index_col=0)["reference_points"]
+    diff = float((ref - saved.reindex(ref.index)).abs().max())
+    if not diff <= 1e-9:
+        raise SystemExit(f"reason_reference.csv KHÁC mốc tính lại từ train (lệch {diff}) → không khoá")
+    lines = [f"=== KHOÁ lúc {datetime.now():%Y-%m-%d %H:%M:%S} — mốc lý do từ chối (tính lại từ train 0–59, "
+             f"{len(X):,} hồ sơ: lệch lớn nhất {diff:g})", f"sha256 {_rel(path)}: {sha256(path)}"]
+    with (P["rep"] / API_FREEZE).open("a", encoding="utf-8") as fh:
+        fh.write("\n".join(lines) + "\n")
+    print("\n".join(lines))
 
 
 def prepare(records: list[dict], b: Bundle) -> tuple[pd.DataFrame, list[dict]]:

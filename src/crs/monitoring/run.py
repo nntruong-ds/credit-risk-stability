@@ -139,6 +139,8 @@ def replay(cfg: dict) -> None:
     wk["approval_status"] = wk["approval"].map(lambda x: C.band_status(x, ref["approval_mean"], a, b))
     cnt = flags.groupby(["WEEK_NUM", "status"]).size().unstack(fill_value=0).reindex(columns=["vàng", "đỏ"], fill_value=0)
     wk = wk.join(cnt.rename(columns={"vàng": "n_missing_amber", "đỏ": "n_missing_red"}))
+    cols, rep = ["n_missing_amber", "n_missing_red"], wk.index >= spec["replay_weeks"][0]
+    wk.loc[rep, cols] = wk.loc[rep, cols].fillna(0)            # tuần replay không có cờ = 0; tuần < 60 không tính → để trống
     wk["phase"] = pd.cut(wk.index, [-1, 0, 59, 74, 91], labels=["tuần 0", "tham chiếu", "valid", "OOT"]).astype(str)
     wk = wk.reset_index()
     wk.to_csv(P["rep"] / "monitoring_weekly.csv", index=False)

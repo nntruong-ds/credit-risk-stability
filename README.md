@@ -1,50 +1,81 @@
-# credit-risk-stability
+# credit-risk-stability — a consumer-loan PD model that holds up over time
 
-Mô hình rủi ro tín dụng (PD) **ổn định theo thời gian** trên dữ liệu Kaggle
-[Home Credit – Credit Risk Model Stability](https://www.kaggle.com/competitions/home-credit-credit-risk-model-stability) (2024).
+[![tests](https://github.com/nntruong-ds/credit-risk-stability/actions/workflows/tests.yml/badge.svg)](https://github.com/nntruong-ds/credit-risk-stability/actions/workflows/tests.yml)
+![python](https://img.shields.io/badge/python-3.10%20%7C%203.12-blue) ![license](https://img.shields.io/badge/license-MIT%20(code)-green)
 
-> **Kết quả OOT (đọc 1 lần, tuần 75–91, 183.378 hồ sơ; tiêu chí khoá trước):** scorecard Gini 0,629 · LightGBM 0,715 → cả hai **ĐẠT**; LightGBM qua đủ 4 điều kiện đổi champion (chênh +0,086, CI theo tuần +0,079…+0,094) → khuyến nghị đổi. PD đánh giá cao hơn thực tế (O/E 0,74) — phù hợp nhãn chưa chín, không hiệu chỉnh trên OOT. Chi tiết: `reports/full/oot_report.md`.
->
-> Đang làm tiếp: model card.
+**Problem.** Score consumer-loan applications so that the ranking stays reliable in *future* months, not just on a
+random hold-out. Data: Kaggle [Home Credit – Credit Risk Model Stability](https://www.kaggle.com/competitions/home-credit-credit-risk-model-stability)
+(2024), ~30 tables, 1.53 M applications, 2019-01 → 2020-10.
 
-## Nguyên tắc
+**Approach.** DuckDB SQL features with point-in-time filters → leakage audit with rules fixed before seeing labels →
+**WoE scorecard (champion, 19 variables)** vs **LightGBM (challenger, 300 features)** → calibration, 8-grade master
+scale and profit-based cut-off → **one** pre-registered out-of-time test → monitoring replay → FastAPI demo.
 
-- Chia train / valid / OOT **theo tuần** (`WEEK_NUM`), không dùng random split.
-- Mọi quyết định (chọn biến, tham số, calibration, cut-off) chỉ dựa trên train + valid. OOT chỉ để đo, chạy đúng một lần.
-- Champion: scorecard (WoE + logistic). Challenger: LightGBM.
+| Gini (95 % CI by week) | Scorecard | LightGBM | Δ |
+|---|---:|---:|---:|
+| Validation, weeks 60–74 | 0.582 (0.555–0.611) | 0.680 (0.664–0.695) | +0.098 |
+| **Out-of-time, weeks 75–91** (read once) | **0.629** (0.612–0.643) | **0.715** (0.700–0.727) | **+0.086** |
+| Pass threshold, fixed in advance | ≥ 0.524 ✅ | ≥ 0.612 ✅ | |
 
-## Chạy lại
+![Weekly Gini on the out-of-time period](reports/full/figures/09_weekly_gini.png)
+
+**Key findings**
+- **Both models pass out-of-time; switching to LightGBM is recommended.** At the same cut-offs it swaps 2,363 approved
+  applicants defaulting at 19.4 % for 3,297 defaulting at 8.8 %. Illustratively (valid, assumed margin/LGD) that is
+  ≈ +5 bn VND profit per 1,000 bn disbursed. Recommended as a shadow run first, not an immediate switch.
+- **OOT Gini beat validation; I documented why instead of re-tuning.** Validation contains high-default weeks.
+- **Score PSI stayed green while 16 inputs broke** (an FPD source 100 % missing, employment fields 60 → 99 % missing).
+  Monitoring has to watch inputs, not only the score.
+- **The API reproduces the validated batch scores exactly** on 20,000 applications sent as JSON over HTTP.
+
+**Limitations (honest).** Approved loans only, so there is no reject inference. The target is a short-horizon default
+flag, **not a 12-month PD**. The PD *level* is off out-of-time (observed/expected 0.74; the ranking is intact),
+likely because labels are immature; no recalibration was done on OOT. Margin and LGD are assumptions.
+→ [**Model card**](MODEL_CARD.md) · [governance](docs/governance.md) · [step-by-step log (VI)](docs/steps_vi.md)
+
+> **Tóm tắt (VI).** Mô hình PD cho vay tiêu dùng trên dữ liệu Kaggle Home Credit, chia theo thời gian. Scorecard 19 biến
+> (champion) và LightGBM (challenger). Tiêu chí khoá trước, OOT đọc đúng 1 lần: Gini 0,629 và 0,715, cả hai đạt;
+> khuyến nghị đổi sang LightGBM sau khi chạy bóng. Giám sát cho thấy PSI điểm không đủ để phát hiện dữ liệu hỏng. API demo
+> khớp tuyệt đối với batch. Hạn chế: chỉ có khoản đã duyệt, không phải PD 12 tháng, mức PD lệch (O/E 0,74).
+
+## Results in more detail
+
+| Question | Answer | Report |
+|---|---|---|
+| Is the PD calibrated? | Shape yes (slope 1.05 / 1.09 OOT); level no (O/E 0.74 / 0.69) | [oot_report](reports/full/oot_report.md) |
+| Is the score stable? | Score PSI vs train 0.045 / 0.002; income-type CSI amber, red in Sep-2020 | [monitoring](reports/full/monitoring_report.md) |
+| Where is the cut-off? | Break-even PD 13.3 % ⇔ score ≥ 541.5; approval 96.4 % valid, 97.1 % OOT | [calibration](reports/full/calibration_report.md) |
+| What drives LightGBM? | Credit-history length, income type, instalments, overdue history; agrees with the scorecard's top reason 67 % | [explain](reports/full/explain_lgbm.md) |
+| What is it worth? | +5.1 bn VND per 1,000 bn (CI +3.4…+6.5), valid only, all assumptions | [business](reports/full/business_illustration.md) |
+| Does the API match? | 0 mismatches on 20,000 rows; refuses to start on any hash change | [api_parity](reports/full/api_parity.md) |
+
+## Run it
+
+Tests need **no Kaggle data**: they build synthetic tables and a small scorecard/LightGBM on the fly.
 
 ```bash
-make setup      # tạo .venv, cài đúng phiên bản trong requirements.txt
-make download   # cần ~/.kaggle/kaggle.json và đã Join cuộc thi trên Kaggle
-make data       # Bước 1: VIEW DuckDB + reports/table_summary.md
-make features   # Bước 3: data/processed/features.parquet, 1 dòng / case_id
-make smoke      # Bước 4: chia train/valid/OOT theo tuần + smoke test LightGBM
-make audit      # Bước 5: leakage audit 2 pha (Pha A chốt quy tắc trước khi nhìn nhãn) → reports/feature_audit.csv
-make scorecard  # Bước 6: scorecard champion WoE + logistic → reports/scorecard_report.md, scorecard_table.csv
-make benchmark-train  # Bước 7 pha 1: học LightGBM/XGBoost/CatBoost (chỉ train) + khoá sha256 (~30 phút)
-make benchmark  # Bước 7 pha 2: kiểm hash, đọc valid 1 lần, chọn challenger → reports/benchmark_report.md
-make step8      # Bước 8: khoá spec → chấm PD tuần 0–74 (valid 1 lần) → hiệu chỉnh, thang 8 hạng, cut-off → reports/calibration_report.md
-make test
+pip install -r requirements.txt && make test PY=python     # ~30 s, 96 tests
 ```
 
-Dữ liệu Kaggle không nằm trong repo (`data/` bị `.gitignore`).
+<details><summary>Full pipeline (needs the Kaggle data, ~10 GB disk; peak RAM ≈ 6 GB)</summary>
 
-## Tiến độ
+```bash
+make setup && make download          # .venv + Kaggle data (needs ~/.kaggle/kaggle.json and joining the competition)
+make data features smoke audit       # DuckDB views → 649 SQL features → time split → leakage audit
+make scorecard benchmark-train benchmark step8   # champion, challenger, calibration + cut-off (20 % dev sample)
+make v2 full                         # point-in-time rebuild; one run on 100 % of the data (~20 min)
+make oot-freeze oot                  # lock, then the single out-of-time read
+make monitor-freeze monitor          # monitoring thresholds from train → replay weeks 60–91
+make api-freeze api-parity serve     # lock reason reference, prove API = batch, serve http://127.0.0.1:8000
+make explain business                # TreeSHAP for LightGBM (valid), VND illustration (valid)
+```
+</details>
 
-- [x] Bước 0 — Môi trường
-- [x] Bước 1 — Ingest bằng DuckDB
-- [x] Bước 2 — EDA theo thời gian
-- [x] Bước 3 — SQL feature engineering (depth 0 + 1; depth 2 chưa làm)
-- [x] Bước 4 — Chia theo thời gian (OOT khoá) + smoke test
-- [x] Bước 5 — Leakage audit (649 → 300 feature ở bản v2; quy tắc chốt trước khi nhìn nhãn, sha256 trong `reports/audit_freeze.txt`)
-- [x] Bước 6 — Scorecard (19 biến, spec khoá trước khi đọc valid; Gini valid 0,581, CI 0,552–0,609)
-- [x] Bước 7 — LightGBM challenger + so sánh 4 mô hình (valid v2: LightGBM 0,669 vs scorecard 0,581, chênh +0,088, CI theo tuần +0,061…+0,106; tiêu chí OOT khoá trước)
-- [x] Bước 8 — Calibration + cut-off theo lợi nhuận (neo mức 0–74 = 3,33%, chỉ dịch intercept; PD hoà vốn 13,3% ⇔ điểm ≥ 541,5; thang 8 hạng)
-- [x] Bước 8a — Rà soát trước OOT → **bản v2**: lọc point-in-time mọi bảng depth 1, bỏ 11 cột mô tả sự kiện sau quyết định, chạy lại Bước 5–8 không chọn lại gì (`make v2`; so sánh v1/v2 trong `reports/decision_log.md` #26–27, bản v1 ở `reports/v1/`)
-- [x] Bước 8b — Chạy 1 lần trên 100% dữ liệu (1,53 triệu hồ sơ; `make full`): ước lượng lại, không chọn lại; 8/8 kiểm tra dừng đạt. Valid full: scorecard 0,582 · LightGBM 0,680; trên 80% valid chưa từng nhìn: 0,581 · 0,677. Ngưỡng OOT điền sẵn và khoá (`reports/full/step8b_report.md`, `oot_ref.json`)
-- [x] Bước 9 — Kiểm định OOT 1 lần (`make oot-freeze && make oot`): scorecard 0,629 · LightGBM 0,715, cả hai ĐẠT; đủ C1–C4 → khuyến nghị đổi sang LightGBM. Gini OOT cao hơn valid → phân tích ngoài kế hoạch ở `reports/full/oot_posthoc.md` (decision log #32)
-- [x] Bước 10 — Giám sát 2 lớp (`make monitor-freeze && make monitor`): ngưỡng khoá từ train (tuần 1–59), chạy lại tuần 60–91. PSI điểm xanh suốt nhưng 16 biến báo đỏ vì thiếu dữ liệu (tái hiện sự cố FPD tuần 76–82 đã biết từ EDA; cột việc làm, paytype) → PSI điểm một mình không đủ. O/E chỉ tạm tính (không biết độ chín nhãn). `reports/full/monitoring_report.md`, decision log #33–34
-- [x] Bước 11 — API chấm điểm **demo** (`make serve`, `make api-parity`): FastAPI trên feature đã tổng hợp; trả **khuyến nghị** approve/decline theo đúng luật đã khoá, cờ vùng thẩm định, lý do nội bộ và lý do cho khách (bỏ nhóm nhân khẩu), cờ chất lượng dữ liệu; LightGBM chạy bóng (chỉ ghi log); từ chối khởi động nếu mô hình khác bản đã kiểm định. Trên 20.000 hồ sơ valid đi qua JSON + HTTP: điểm, khuyến nghị, hạng trùng tuyệt đối với batch (`reports/full/api_parity.md`). Không phải hệ thống production: không có pipeline dữ liệu thô → feature, không xác thực, không cam kết hiệu năng
-- [ ] Bước 12 — Model card
+## Repository map
+
+`sql/` feature SQL · `src/crs/` pipeline (features, audit, models, business, monitoring, serving) · `configs/` every
+rule and threshold (locked files) · `reports/` generated reports (`full/` = 100 % data, root = 20 % dev sample,
+`v1/` = before the point-in-time fix) · `tests/` 96 tests on synthetic data · `notebooks/` EDA.
+
+Data © Home Credit / Kaggle — not included and not redistributed: no raw rows, no per-application predictions, no models
+trained on it. Code under the [MIT license](LICENSE). Detailed reports are in Vietnamese.

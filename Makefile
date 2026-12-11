@@ -1,11 +1,12 @@
 # Mỗi target = một bước trong kế hoạch. Target mới được thêm khi làm tới bước đó.
-PY   := .venv/bin/python
+# máy khác / CI: make test PY=python
+PY   ?= .venv/bin/python
 SHELL := /bin/bash
 .SHELLFLAGS := -o pipefail -c
 COMP := home-credit-credit-risk-model-stability
 RAW  := data/raw
 
-.PHONY: setup download data features split smoke audit-a audit scorecard benchmark-train benchmark step8 v2 full oot-freeze oot oot-posthoc monitor-freeze monitor serve api-parity test
+.PHONY: setup download data features split smoke audit-a audit scorecard benchmark-train benchmark step8 v2 full oot-freeze oot oot-posthoc monitor-freeze monitor serve api-freeze api-parity explain business test
 
 ## Bước 0: tạo môi trường đúng phiên bản đã pin
 setup:
@@ -116,8 +117,18 @@ monitor:
 ## Bước 11: API chấm điểm (demo) — mở http://127.0.0.1:8000/docs ; kiểm API khớp mô hình đã kiểm định
 serve:
 	$(FULL) $(PY) -m uvicorn crs.serving.app:app --port 8000
+api-freeze:
+	$(FULL) $(PY) -c "from crs.serving.bundle import freeze_reference; from crs.oot import _cfg; freeze_reference(_cfg())"
 api-parity:
 	$(FULL) $(PY) -W ignore -m crs.serving.parity
+
+## Rà soát PHẦN S: giải thích LightGBM bằng TreeSHAP (chỉ valid)
+explain:
+	$(FULL) $(PY) -m crs.explain
+
+## Rà soát PHẦN S: ví dụ minh hoạ bằng VND (chỉ valid, mọi số là giả định)
+business:
+	$(FULL) $(PY) -m crs.business.illustrate
 
 test:
 	$(PY) -m pytest -q

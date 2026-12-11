@@ -29,3 +29,4 @@ khám phá sau lúc 2026-12-11 16:12:20: sha256 reports/full/oot_posthoc.md: 9ad
 khám phá sau lúc 2026-12-11 16:13:42: sha256 reports/full/oot_posthoc.md: 9719de8d09669f14002abefb3542a1770529e75fec378400062ae1ed36db8e39
 giám sát đọc X OOT (không nhãn) lúc 2026-12-11 16:41:12: 183,378 hồ sơ × 300 biến → chỉ tỷ lệ thiếu theo tuần (17 tuần)
 giám sát đọc X OOT (không nhãn) lúc 2026-12-11 16:43:04: 183,378 hồ sơ × 300 biến → chỉ tỷ lệ thiếu theo tuần (17 tuần)
+giám sát đọc X OOT (không nhãn) lúc 2026-12-11 18:07:50: 183,378 hồ sơ × 300 biến → chỉ tỷ lệ thiếu theo tuần (17 tuần)

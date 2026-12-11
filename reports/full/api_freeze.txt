@@ -1,0 +1,2 @@
+=== KHOÁ lúc 2026-12-11 18:05:54 — mốc lý do từ chối (tính lại từ train 0–59, 1,219,149 hồ sơ: lệch lớn nhất 3.55271e-15)
+sha256 models/full/reason_reference.csv: 66f8ebafe50110ae472bb3377822fb15051ee9b2e609cb9a0e3f890d0f76bb24

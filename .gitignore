@@ -15,3 +15,6 @@ __pycache__/
 .pytest_cache/
 kaggle.json
 catboost_info/
+
+# Kết quả theo TỪNG hồ sơ trên dữ liệu Kaggle không đưa lên git (rà soát PHẦN S) — chỉ giữ bảng gộp
+reports/**/reason_agreement.csv

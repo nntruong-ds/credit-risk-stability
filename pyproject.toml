@@ -6,10 +6,12 @@ build-backend = "setuptools.build_meta"
 name = "crs"
 version = "0.1.0"
 description = "Credit risk model stability over time (Home Credit, Kaggle 2024)"
-requires-python = ">=3.10"
+requires-python = ">=3.10,<3.13"   # đã kiểm trên 3.10 (máy dev) và 3.12 (CI)
 
 [tool.setuptools.packages.find]
 where = ["src"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["src"]          # chạy test không cần `pip install -e .`
+filterwarnings = ["ignore::DeprecationWarning:starlette.*", "ignore:Using `httpx`"]

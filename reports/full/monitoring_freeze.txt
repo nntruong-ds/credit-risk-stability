@@ -27,3 +27,18 @@ sha256 src/crs/monitoring/checks.py: 326dad982c9f7fb94b0874fca286f4a4ddf2f2257ea
 sha256 src/crs/monitoring/oot_x.py: 2a8bb1de1fcc5cf22a38471ee15ff40cf60eaee836bf10ca469977594a62112d
 sha256 src/crs/monitoring/run.py: 876ae4fef5e921504006a642c8113737d5f57d8e95f44a565e50ef1eeb3a3291
 replay lúc 2026-12-11 16:43:50: sha256 reports/full/monitoring_report.md: 716275d111c74cfd0ccd11724dd3316ea2cc47b9f523bbec6c913ac4f2f2a879
+Ghi chú 2026-12-11 18:07:30: khoá lại lần 2 — sửa lỗi rà soát PHẦN S: cột n_missing_amber/red ở tuần replay không có cờ ghi NaN thay vì 0 (run.py). Spec, ngưỡng, tham chiếu không đổi (kiểm bằng sha256).
+=== KHOÁ lúc 2026-12-11 18:07:45 — TRƯỚC khi chạy lại tuần 60–91
+git HEAD d260b95925ca3c22f3f7d0481df4d33200749db3 (code chưa commit: có — đối chiếu bằng sha256 dưới đây)
+sha256 configs/monitoring_spec.yaml: 9067c30581c2ea0b1cf279e4faba688c97d1a5c1263b76d0bf4248f302b9cfbd
+sha256 reports/full/monitoring_thresholds.csv: 7e6035d358eb0305fada0a14da2525f0952e9a95e5eaede275055f991b6e2bb8
+sha256 reports/full/monitoring_reference.json: 3c9a484500f1716a41eb7a19122d7a6e7ed9e77f98d49e345aa4b2fae4c6969a
+sha256 configs/config_full.yaml: e5a016103a489eadd2af83da27013a03bc57e5e9070023242028389fa58f6ebc
+sha256 models/full/calibration.json: 49b18c35bf6f414f2f2d35e03961905dcafa78e4e266151307d7b831f4868c63
+sha256 reports/full/oot_ref.json: 26a16f18e52fa9857a62afba4acecc463c3c2baddafd55c5adfa4297b8d72ac1
+sha256 data/interim/full/preds_0_74.parquet: ae04b1574444bcc40757372250053f984bc024cb10d5dccd746a17283ddce859
+sha256 data/interim/full/preds_oot_x.parquet: e2e3b92c8d204c0a2afd2c7707339a52a63d98760023cf10e4ebb6a0d3b6e3a0
+sha256 src/crs/monitoring/checks.py: 326dad982c9f7fb94b0874fca286f4a4ddf2f2257ea89845ca0258877ea19a4c
+sha256 src/crs/monitoring/oot_x.py: 2a8bb1de1fcc5cf22a38471ee15ff40cf60eaee836bf10ca469977594a62112d
+sha256 src/crs/monitoring/run.py: 9be15c74001c53b560a2eb005ece60b523c96a11aea52593b72fb415a930f194
+replay lúc 2026-12-11 18:08:39: sha256 reports/full/monitoring_report.md: 716275d111c74cfd0ccd11724dd3316ea2cc47b9f523bbec6c913ac4f2f2a879

@@ -148,22 +148,23 @@ def test_api_matches_validated_batch_scores(monkeypatch):
     assert (got.to_numpy() == old.loc[got.index, "score_scorecard"].to_numpy()).all()
 
 
-def test_refuses_to_start_if_model_files_differ_from_step9_freeze(tmp_path, monkeypatch):
+@pytest.mark.parametrize("tamper", ["scorecard.pkl", "reason_groups.yaml", "reason_reference.csv"])
+def test_refuses_to_start_if_any_frozen_file_changed(tmp_path, monkeypatch, tamper):
+    """Mô hình (khoá Bước 9), cấu hình lý do (khoá 8b), mốc lý do (khoá Bước 11): sửa 1 file → API không khởi động."""
     from crs.serving import bundle as B
     monkeypatch.setattr(B, "_rel", lambda f: Path(f).name)              # file tạm nằm ngoài repo
-    rep, mod = tmp_path / "reports", tmp_path / "models"
-    rep.mkdir(), mod.mkdir()
-    files = [mod / f for f in ("scorecard.pkl", "lgbm_0_59.txt", "benchmark_meta.json", "calibration.json")] + \
-            [tmp_path / "categorical_map.json", rep / "feature_audit.csv"]
-    for f in files:
-        f.write_text("x", encoding="utf-8")
-    good = "".join(f"sha256 {f.name}: {B.sha256(f)}\n" for f in files)
-    (rep / "oot_freeze.txt").write_text("=== KHOÁ\n" + good, encoding="utf-8")
-    files[0].write_text("đã sửa sau khi khoá", encoding="utf-8")         # đổi 1 file mô hình
-    cfg = {"paths": {"reports": str(rep), "models": str(mod), "preds": str(tmp_path / "p.parquet"),
-                     "categorical_map": str(files[4])}}
-    with pytest.raises(SystemExit, match="scorecard.pkl"):
-        B.load_bundle(cfg)
+    groups = {tmp_path / "oot_freeze.txt": [tmp_path / "scorecard.pkl", tmp_path / "calibration.json"],
+              tmp_path / "step8b_freeze.txt": [tmp_path / "reason_groups.yaml"],
+              tmp_path / "api_freeze.txt": [tmp_path / "reason_reference.csv"]}
+    monkeypatch.setattr(B, "frozen_groups", lambda cfg: groups)
+    monkeypatch.setattr(B, "paths", lambda cfg: {})
+    for log, files in groups.items():
+        for f in files:
+            f.write_text("x", encoding="utf-8")
+        log.write_text("=== KHOÁ\n" + "".join(f"sha256 {f.name}: {B.sha256(f)}\n" for f in files), encoding="utf-8")
+    (tmp_path / tamper).write_text("đã sửa sau khi khoá", encoding="utf-8")
+    with pytest.raises(SystemExit, match=tamper.replace(".", r"\.")):
+        B.load_bundle({})
 
 
 def test_root_redirects_to_docs(bundle):
