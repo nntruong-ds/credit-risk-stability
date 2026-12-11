@@ -5,7 +5,7 @@ Mô hình rủi ro tín dụng (PD) **ổn định theo thời gian** trên dữ
 
 > **Kết quả OOT (đọc 1 lần, tuần 75–91, 183.378 hồ sơ; tiêu chí khoá trước):** scorecard Gini 0,629 · LightGBM 0,715 → cả hai **ĐẠT**; LightGBM qua đủ 4 điều kiện đổi champion (chênh +0,086, CI theo tuần +0,079…+0,094) → khuyến nghị đổi. PD đánh giá cao hơn thực tế (O/E 0,74) — phù hợp nhãn chưa chín, không hiệu chỉnh trên OOT. Chi tiết: `reports/full/oot_report.md`.
 >
-> Đang làm tiếp: monitoring, API, model card.
+> Đang làm tiếp: API, model card.
 
 ## Nguyên tắc
 
@@ -45,6 +45,6 @@ Dữ liệu Kaggle không nằm trong repo (`data/` bị `.gitignore`).
 - [x] Bước 8a — Rà soát trước OOT → **bản v2**: lọc point-in-time mọi bảng depth 1, bỏ 11 cột mô tả sự kiện sau quyết định, chạy lại Bước 5–8 không chọn lại gì (`make v2`; so sánh v1/v2 trong `reports/decision_log.md` #26–27, bản v1 ở `reports/v1/`)
 - [x] Bước 8b — Chạy 1 lần trên 100% dữ liệu (1,53 triệu hồ sơ; `make full`): ước lượng lại, không chọn lại; 8/8 kiểm tra dừng đạt. Valid full: scorecard 0,582 · LightGBM 0,680; trên 80% valid chưa từng nhìn: 0,581 · 0,677. Ngưỡng OOT điền sẵn và khoá (`reports/full/step8b_report.md`, `oot_ref.json`)
 - [x] Bước 9 — Kiểm định OOT 1 lần (`make oot-freeze && make oot`): scorecard 0,629 · LightGBM 0,715, cả hai ĐẠT; đủ C1–C4 → khuyến nghị đổi sang LightGBM. Gini OOT cao hơn valid → phân tích ngoài kế hoạch ở `reports/full/oot_posthoc.md` (decision log #32)
-- [ ] Bước 10 — Monitoring PSI/CSI
+- [x] Bước 10 — Giám sát 2 lớp (`make monitor-freeze && make monitor`): ngưỡng khoá từ train (tuần 1–59), chạy lại tuần 60–91. PSI điểm xanh suốt nhưng 16 biến báo đỏ vì thiếu dữ liệu (tái hiện sự cố FPD tuần 76–82 đã biết từ EDA; cột việc làm, paytype) → PSI điểm một mình không đủ. O/E chỉ tạm tính (không biết độ chín nhãn). `reports/full/monitoring_report.md`, decision log #33–34
 - [ ] Bước 11 — API /score
 - [ ] Bước 12 — Model card

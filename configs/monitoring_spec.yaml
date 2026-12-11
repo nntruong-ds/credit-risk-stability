@@ -1,0 +1,39 @@
+# Bước 10 — SPEC GIÁM SÁT. Viết và khoá (sha256 trong reports/full/monitoring_freeze.txt) TRƯỚC khi chạy lại tuần 60–91.
+# Thiết kế: 3 vai + red team (huong_dan_du_an_1.md PHẦN L); cam kết: decision log #33.
+# CÔNG KHAI: k_warn/k_alert chọn SAU khi xem tổng hợp X tuần 0–74 (không nhãn). Sự cố FPD tuần 76–82 đã biết từ Bước 2
+# → replay là TÁI HIỆN sự cố đã biết, không phải "phát hiện". Ngưỡng không chỉnh theo OOT.
+version: 1
+reference_weeks: [1, 59]          # train; tuần 0 là bất thường khởi đầu (PSI điểm 0,50; 86 cột lệch) → loại khỏi tham chiếu
+replay_weeks: [60, 91]            # valid 60–74 + OOT 75–91 (OOT: X qua monitoring/oot_x.py, điểm từ preds_oot_x)
+
+missing:                          # tỷ lệ thiếu theo tuần của 300 biến LightGBM (biến danh mục: giá trị lạ cũng tính là thiếu)
+  k_warn: 4                       # vàng nếu |m − μ| > max(floor_warn, k_warn·σ)
+  k_alert: 6                      # đỏ   nếu |m − μ| > max(floor_alert, k_alert·σ)
+  floor_warn: 0.05                # μ, σ = trung bình, độ lệch chuẩn của tỷ lệ thiếu theo tuần trên reference_weeks
+  floor_alert: 0.10
+
+approval:                         # tỷ lệ duyệt theo luật đã khoá: score_scorecard ≥ cutoff (models/full/calibration.json)
+  amber_pp: 0.02                  # |duyệt − trung bình tuần tham chiếu| > 2 điểm % → vàng
+  red_pp: 0.04                    # > 4 điểm % → đỏ
+
+psi:                              # PSI điểm theo tuần, CSI 19 biến scorecard theo tháng; ngưỡng = config.monitoring (Bước 0)
+  reference: "train tuần 0–59, 10 nhóm phân vị (như Bước 9: oot.decile_bins); CSI theo bin của scorecard"
+  bands_from: config.monitoring   # psi_warn 0.10 / psi_alert 0.25
+
+performance:                      # theo tháng lịch của date_decision, chỉ tháng ĐỦ ngày trong cửa sổ replay
+  gini_column: {scorecard: p_scorecard, lgbm: p_lgbm}
+  gini_low_if_lt: reports/full/oot_ref.json:monthly_amber_if_lt   # 0,75·ref, khoá ở 8b
+  min_bad: 30                     # tháng < 30 ca vỡ nợ → "không đủ"
+  oe_band: [0.8, 1.2]             # chỉ HIỂN THỊ
+  maturity_months: null           # không có ngày vỡ nợ / cửa sổ quan sát → O/E luôn "tạm tính", không bao giờ kích hoạt hành động
+  oot_note: "tháng thuộc OOT = số đã dùng ở Bước 9, KHÔNG phải bằng chứng mới; khuyến nghị trên OOT = 'chờ', không hành động"
+
+decision:                         # chỉ là KHUYẾN NGHỊ cho hội đồng; cần 2 tháng liên tiếp cùng trạng thái
+  consecutive_months: 2
+  table:
+    gini_ok_oe_ok: "không làm gì"
+    gini_ok_oe_high: "O/E > 1,2: đề xuất xem xét hiệu chỉnh intercept; đổi cut-off phải qua hội đồng"
+    gini_ok_oe_low: "O/E < 0,8: kiểm tra độ chín của nhãn trước, chưa làm gì"
+    gini_low_oe_ok: "điều tra dữ liệu / CSI; ứng viên học lại ở chu kỳ sau"
+    gini_low_oe_off: "báo hội đồng; cân nhắc xây lại mô hình"
+  while_oe_provisional: "chỉ dùng hàng Gini"

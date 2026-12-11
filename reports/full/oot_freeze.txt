@@ -27,3 +27,5 @@ evaluate lúc 2026-12-11 16:09:37: sha256 src/crs/oot.py: 148dccfaaa59465c7b2a95
 khám phá sau lúc 2026-12-11 16:11:24: sha256 reports/full/oot_posthoc.md: 51ff0cc2422ac7b5397c1d32338db781d99a5a63e5c09b49e3e4297b113e5c8f
 khám phá sau lúc 2026-12-11 16:12:20: sha256 reports/full/oot_posthoc.md: 9adf3e710f8cec59821b86fa311a6634ec0a5e363e852c8b3fedcc74916f7a5a
 khám phá sau lúc 2026-12-11 16:13:42: sha256 reports/full/oot_posthoc.md: 9719de8d09669f14002abefb3542a1770529e75fec378400062ae1ed36db8e39
+giám sát đọc X OOT (không nhãn) lúc 2026-12-11 16:41:12: 183,378 hồ sơ × 300 biến → chỉ tỷ lệ thiếu theo tuần (17 tuần)
+giám sát đọc X OOT (không nhãn) lúc 2026-12-11 16:43:04: 183,378 hồ sơ × 300 biến → chỉ tỷ lệ thiếu theo tuần (17 tuần)

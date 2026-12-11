@@ -1,0 +1,29 @@
+=== KHOÁ lúc 2026-12-11 16:41:02 — TRƯỚC khi chạy lại tuần 60–91
+git HEAD ac6ee8070b6e031e303b6fe33f4e0c281ace6be1 (code chưa commit: có — đối chiếu bằng sha256 dưới đây)
+sha256 configs/monitoring_spec.yaml: 9067c30581c2ea0b1cf279e4faba688c97d1a5c1263b76d0bf4248f302b9cfbd
+sha256 reports/full/monitoring_thresholds.csv: 7e6035d358eb0305fada0a14da2525f0952e9a95e5eaede275055f991b6e2bb8
+sha256 reports/full/monitoring_reference.json: 698b15231adfd0ebb90c34a87ff682deef4e225f7ebf04918842fe1b0decc430
+sha256 configs/config_full.yaml: e5a016103a489eadd2af83da27013a03bc57e5e9070023242028389fa58f6ebc
+sha256 models/full/calibration.json: 49b18c35bf6f414f2f2d35e03961905dcafa78e4e266151307d7b831f4868c63
+sha256 reports/full/oot_ref.json: 26a16f18e52fa9857a62afba4acecc463c3c2baddafd55c5adfa4297b8d72ac1
+sha256 data/interim/full/preds_0_74.parquet: ae04b1574444bcc40757372250053f984bc024cb10d5dccd746a17283ddce859
+sha256 data/interim/full/preds_oot_x.parquet: e2e3b92c8d204c0a2afd2c7707339a52a63d98760023cf10e4ebb6a0d3b6e3a0
+sha256 src/crs/monitoring/checks.py: 326dad982c9f7fb94b0874fca286f4a4ddf2f2257ea89845ca0258877ea19a4c
+sha256 src/crs/monitoring/oot_x.py: 2a8bb1de1fcc5cf22a38471ee15ff40cf60eaee836bf10ca469977594a62112d
+sha256 src/crs/monitoring/run.py: 3d515348113392796284c6018141edcb1c55450f86624f450e3a68b8b3448cf8
+replay lúc 2026-12-11 16:41:58: sha256 reports/full/monitoring_report.md: 36efc7c07a24b54292e982259b12537529d79dd4b6221f1c912fd09563172277
+Ghi chú 2026-12-11 16:42:47: khoá lại sau replay lần 1 — chỉ sửa TRÌNH BÀY trong run.py (số tuần in dạng 65.0; cột 'thiếu cao nhất' sai nghĩa khi tỷ lệ thiếu giảm; thêm tóm tắt đợt nhiều biến vàng; đánh dấu tháng thiếu ngày cho CSI). Spec, ngưỡng, tham chiếu không đổi (kiểm bằng sha256).
+=== KHOÁ lúc 2026-12-11 16:42:59 — TRƯỚC khi chạy lại tuần 60–91
+git HEAD ac6ee8070b6e031e303b6fe33f4e0c281ace6be1 (code chưa commit: có — đối chiếu bằng sha256 dưới đây)
+sha256 configs/monitoring_spec.yaml: 9067c30581c2ea0b1cf279e4faba688c97d1a5c1263b76d0bf4248f302b9cfbd
+sha256 reports/full/monitoring_thresholds.csv: 7e6035d358eb0305fada0a14da2525f0952e9a95e5eaede275055f991b6e2bb8
+sha256 reports/full/monitoring_reference.json: 79efa6bc85790972e3638253e82324a829c2b4bebb6762ce2bfcbb9d6bb9922a
+sha256 configs/config_full.yaml: e5a016103a489eadd2af83da27013a03bc57e5e9070023242028389fa58f6ebc
+sha256 models/full/calibration.json: 49b18c35bf6f414f2f2d35e03961905dcafa78e4e266151307d7b831f4868c63
+sha256 reports/full/oot_ref.json: 26a16f18e52fa9857a62afba4acecc463c3c2baddafd55c5adfa4297b8d72ac1
+sha256 data/interim/full/preds_0_74.parquet: ae04b1574444bcc40757372250053f984bc024cb10d5dccd746a17283ddce859
+sha256 data/interim/full/preds_oot_x.parquet: e2e3b92c8d204c0a2afd2c7707339a52a63d98760023cf10e4ebb6a0d3b6e3a0
+sha256 src/crs/monitoring/checks.py: 326dad982c9f7fb94b0874fca286f4a4ddf2f2257ea89845ca0258877ea19a4c
+sha256 src/crs/monitoring/oot_x.py: 2a8bb1de1fcc5cf22a38471ee15ff40cf60eaee836bf10ca469977594a62112d
+sha256 src/crs/monitoring/run.py: 876ae4fef5e921504006a642c8113737d5f57d8e95f44a565e50ef1eeb3a3291
+replay lúc 2026-12-11 16:43:50: sha256 reports/full/monitoring_report.md: 716275d111c74cfd0ccd11724dd3316ea2cc47b9f523bbec6c913ac4f2f2a879

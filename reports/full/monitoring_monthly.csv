@@ -1,0 +1,19 @@
+month,model,n,n_bad,gini,gini_status,oe,oe_note,phase,recommendation,csi_max_feature,csi_max,csi_status
+2020-02,scorecard,13546,601,0.544018241774203,tháng thiếu ngày,1.2268843124262465,tạm tính,valid,không xét,cba1_max_numberofcontrsvalue_358L,0.13987497224302706,vàng
+2020-02,lgbm,13546,601,0.6679752877430369,tháng thiếu ngày,1.0655279571196414,tạm tính,valid,không xét,cba1_max_numberofcontrsvalue_358L,0.13987497224302706,vàng
+2020-03,scorecard,60748,2772,0.5503230886104835,ổn,1.2904635476078303,tạm tính,valid,không làm gì,cba1_max_numberofcontrsvalue_358L,0.16277785097944583,vàng
+2020-03,lgbm,60748,2772,0.6654428806784956,ổn,1.070818818351823,tạm tính,valid,không làm gì,cba1_max_numberofcontrsvalue_358L,0.16277785097944583,vàng
+2020-04,scorecard,8289,179,0.5225592240767658,ổn,0.7775296758685567,tạm tính,valid,không làm gì,cba1_max_numberofcontrsvalue_358L,0.13268946616011518,vàng
+2020-04,lgbm,8289,179,0.6121155343082889,ổn,0.706963164554186,tạm tính,valid,không làm gì,cba1_max_numberofcontrsvalue_358L,0.13268946616011518,vàng
+2020-05,scorecard,28725,635,0.6301044169051668,ổn,0.8252451480314844,tạm tính,valid,không làm gì,days90_310L,0.17719951083076346,vàng
+2020-05,lgbm,28725,635,0.688093893923637,ổn,0.7411218302660627,tạm tính,valid,không làm gì,days90_310L,0.17719951083076346,vàng
+2020-06,scorecard,45962,1128,0.6287334135978997,ổn,0.8822491902356355,tạm tính,OOT+valid,"không làm gì — CHỜ (OOT: số Bước 9, không hành động)",days90_310L,0.20625316170660135,vàng
+2020-06,lgbm,45962,1128,0.6985970627028562,ổn,0.8107865496199644,tạm tính,OOT+valid,"không làm gì — CHỜ (OOT: số Bước 9, không hành động)",days90_310L,0.20625316170660135,vàng
+2020-07,scorecard,28912,660,0.6012382067882565,ổn,0.8287565285269451,tạm tính,OOT,"không làm gì — CHỜ (OOT: số Bước 9, không hành động)",pers1_first_incometype_1044T,0.18887578323701582,vàng
+2020-07,lgbm,28912,660,0.7003968611500819,ổn,0.7527237398182405,tạm tính,OOT,"không làm gì — CHỜ (OOT: số Bước 9, không hành động)",pers1_first_incometype_1044T,0.18887578323701582,vàng
+2020-08,scorecard,50831,994,0.6416373110747478,ổn,0.694554800626616,tạm tính,OOT,"không làm gì — CHỜ (OOT: số Bước 9, không hành động)",pers1_first_incometype_1044T,0.20598061162106224,vàng
+2020-08,lgbm,50831,994,0.7204745014017326,ổn,0.6393537126478598,tạm tính,OOT,"không làm gì — CHỜ (OOT: số Bước 9, không hành động)",pers1_first_incometype_1044T,0.20598061162106224,vàng
+2020-09,scorecard,61905,1332,0.6418310985940128,ổn,0.703669985672226,tạm tính,OOT,"không làm gì — CHỜ (OOT: số Bước 9, không hành động)",pers1_first_incometype_1044T,0.2626513110905016,đỏ
+2020-09,lgbm,61905,1332,0.7256728027120776,ổn,0.6669425065143667,tạm tính,OOT,"không làm gì — CHỜ (OOT: số Bước 9, không hành động)",pers1_first_incometype_1044T,0.2626513110905016,đỏ
+2020-10,scorecard,8592,189,0.6403186818514675,tháng thiếu ngày,0.6620931503337663,tạm tính,OOT,không xét,pers1_first_relationshiptoclient_642T,0.2864699451365035,đỏ (tháng thiếu ngày)
+2020-10,lgbm,8592,189,0.7384103812760245,tháng thiếu ngày,0.6588808697114548,tạm tính,OOT,không xét,pers1_first_relationshiptoclient_642T,0.2864699451365035,đỏ (tháng thiếu ngày)

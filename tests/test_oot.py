@@ -44,7 +44,8 @@ def test_oot_ref_thresholds_follow_acceptance_yaml():
 
 
 def test_only_oot_module_reads_oot():
-    """Chỉ src/crs/oot.py được GỌI load(..., allow_oot=True) (bỏ qua chữ trong docstring/chú thích)."""
+    """Chỉ src/crs/oot.py (Bước 9) và src/crs/monitoring/oot_x.py (Bước 10, chỉ X, decision log #33) được GỌI
+    load(..., allow_oot=True) (bỏ qua chữ trong docstring/chú thích)."""
     import ast
     hits = set()
     for p in (ROOT / "src").rglob("*.py"):
@@ -52,7 +53,7 @@ def test_only_oot_module_reads_oot():
             if isinstance(node, ast.Call) and any(k.arg == "allow_oot" and not (isinstance(k.value, ast.Constant) and k.value.value is False)
                                                   for k in node.keywords):
                 hits.add(p.relative_to(ROOT).as_posix())
-    assert hits == {"src/crs/oot.py"}
+    assert hits == {"src/crs/oot.py", "src/crs/monitoring/oot_x.py"}
 
 
 def test_score_and_join_refuse_after_labels_joined(tmp_path, monkeypatch):

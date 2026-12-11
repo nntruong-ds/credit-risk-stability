@@ -1,0 +1,13 @@
+{
+  "reference_weeks": [
+    1,
+    59
+  ],
+  "n_features": 300,
+  "approval_mean": 0.9675284932483703,
+  "approval_sd": 0.004523312485499596,
+  "train_weeks_with_missing_warn_or_alert": {
+    "vàng": 2
+  },
+  "computed_at": "2026-12-11 16:42:59"
+}

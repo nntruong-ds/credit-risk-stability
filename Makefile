@@ -5,7 +5,7 @@ SHELL := /bin/bash
 COMP := home-credit-credit-risk-model-stability
 RAW  := data/raw
 
-.PHONY: setup download data features split smoke audit-a audit scorecard benchmark-train benchmark step8 v2 full oot-freeze oot oot-posthoc test
+.PHONY: setup download data features split smoke audit-a audit scorecard benchmark-train benchmark step8 v2 full oot-freeze oot oot-posthoc monitor-freeze monitor test
 
 ## Bước 0: tạo môi trường đúng phiên bản đã pin
 setup:
@@ -106,6 +106,12 @@ oot-evaluate:
 ## Khám phá sau (ngoài kế hoạch, không đổi kết luận): vì sao Gini OOT cao hơn valid
 oot-posthoc:
 	$(FULL) $(PY) -m crs.oot_posthoc
+
+## Bước 10: giám sát — khoá tham chiếu từ train, rồi chạy lại tuần 60–91
+monitor-freeze:
+	$(FULL) $(PY) -m crs.monitoring.run freeze
+monitor:
+	$(FULL) $(PY) -m crs.monitoring.run replay
 
 test:
 	$(PY) -m pytest -q
