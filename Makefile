@@ -5,7 +5,7 @@ SHELL := /bin/bash
 COMP := home-credit-credit-risk-model-stability
 RAW  := data/raw
 
-.PHONY: setup download data features split smoke audit-a audit scorecard benchmark-train benchmark step8 v2 full oot-freeze oot oot-posthoc monitor-freeze monitor test
+.PHONY: setup download data features split smoke audit-a audit scorecard benchmark-train benchmark step8 v2 full oot-freeze oot oot-posthoc monitor-freeze monitor serve api-parity test
 
 ## Bước 0: tạo môi trường đúng phiên bản đã pin
 setup:
@@ -112,6 +112,12 @@ monitor-freeze:
 	$(FULL) $(PY) -m crs.monitoring.run freeze
 monitor:
 	$(FULL) $(PY) -m crs.monitoring.run replay
+
+## Bước 11: API chấm điểm (demo) — mở http://127.0.0.1:8000/docs ; kiểm API khớp mô hình đã kiểm định
+serve:
+	$(FULL) $(PY) -m uvicorn crs.serving.app:app --port 8000
+api-parity:
+	$(FULL) $(PY) -W ignore -m crs.serving.parity
 
 test:
 	$(PY) -m pytest -q
