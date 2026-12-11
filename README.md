@@ -3,7 +3,9 @@
 Mô hình rủi ro tín dụng (PD) **ổn định theo thời gian** trên dữ liệu Kaggle
 [Home Credit – Credit Risk Model Stability](https://www.kaggle.com/competitions/home-credit-credit-risk-model-stability) (2024).
 
-> Đang xây dựng. Kết quả, hình và mục Hạn chế sẽ được cập nhật khi hoàn thành kiểm định OOT.
+> **Kết quả OOT (đọc 1 lần, tuần 75–91, 183.378 hồ sơ; tiêu chí khoá trước):** scorecard Gini 0,629 · LightGBM 0,715 → cả hai **ĐẠT**; LightGBM qua đủ 4 điều kiện đổi champion (chênh +0,086, CI theo tuần +0,079…+0,094) → khuyến nghị đổi. PD đánh giá cao hơn thực tế (O/E 0,74) — phù hợp nhãn chưa chín, không hiệu chỉnh trên OOT. Chi tiết: `reports/full/oot_report.md`.
+>
+> Đang làm tiếp: monitoring, API, model card.
 
 ## Nguyên tắc
 
@@ -42,7 +44,7 @@ Dữ liệu Kaggle không nằm trong repo (`data/` bị `.gitignore`).
 - [x] Bước 8 — Calibration + cut-off theo lợi nhuận (neo mức 0–74 = 3,33%, chỉ dịch intercept; PD hoà vốn 13,3% ⇔ điểm ≥ 541,5; thang 8 hạng)
 - [x] Bước 8a — Rà soát trước OOT → **bản v2**: lọc point-in-time mọi bảng depth 1, bỏ 11 cột mô tả sự kiện sau quyết định, chạy lại Bước 5–8 không chọn lại gì (`make v2`; so sánh v1/v2 trong `reports/decision_log.md` #26–27, bản v1 ở `reports/v1/`)
 - [x] Bước 8b — Chạy 1 lần trên 100% dữ liệu (1,53 triệu hồ sơ; `make full`): ước lượng lại, không chọn lại; 8/8 kiểm tra dừng đạt. Valid full: scorecard 0,582 · LightGBM 0,680; trên 80% valid chưa từng nhìn: 0,581 · 0,677. Ngưỡng OOT điền sẵn và khoá (`reports/full/step8b_report.md`, `oot_ref.json`)
-- [ ] Bước 9 — Kiểm định OOT
+- [x] Bước 9 — Kiểm định OOT 1 lần (`make oot-freeze && make oot`): scorecard 0,629 · LightGBM 0,715, cả hai ĐẠT; đủ C1–C4 → khuyến nghị đổi sang LightGBM. Gini OOT cao hơn valid → phân tích ngoài kế hoạch ở `reports/full/oot_posthoc.md` (decision log #32)
 - [ ] Bước 10 — Monitoring PSI/CSI
 - [ ] Bước 11 — API /score
 - [ ] Bước 12 — Model card

@@ -1,0 +1,29 @@
+=== KHOÁ lúc 2026-12-11 16:07:04 — TRƯỚC khi chấm OOT
+git HEAD c43423b67d8c54e17b6ec5e64894927ef2cd3518 (commit 2026-12-11T14:54:31+07:00)
+sha256 configs/oot_analysis_plan.yaml: 957f5a1ab19c85d6a7bf415155398f17981e711c5f1d2cbc482cf016d536be4f
+sha256 configs/oot_acceptance.yaml: 8c7befda77a2c3aaef7ca0062889ec765c9cefe8fcb3dbe802e828f4cfb741d7
+sha256 reports/full/oot_ref.json: 26a16f18e52fa9857a62afba4acecc463c3c2baddafd55c5adfa4297b8d72ac1
+sha256 reports/full/step8b_freeze.txt: 8bf8e4892053307e5284e14bd87b4e3a865f5bd343abaaddec785ad1e0c6bae3
+sha256 configs/config_full.yaml: e5a016103a489eadd2af83da27013a03bc57e5e9070023242028389fa58f6ebc
+sha256 data/processed/full/categorical_map.json: 155715f8ee17442ce5a2d99165a44bac255393306310053f1074aab7fb20c17e
+sha256 reports/full/feature_audit.csv: 97af1e31dd395304ed3564a27e454b31da0f0e54da1365f09859337539b8c95d
+sha256 data/interim/full/preds_0_74.parquet: ae04b1574444bcc40757372250053f984bc024cb10d5dccd746a17283ddce859
+sha256 models/full/scorecard.pkl: d4beadfb0ae35aec9077b1d0cf09e2a765a80766de86651f29c2f940168939cb
+sha256 models/full/lgbm_0_59.txt: 8c20469d2a6a78a78af94dc936eb4b6dc3e0bd2ebb01c697d32815b19a89f79d
+sha256 models/full/benchmark_meta.json: bee6c04f089c8d36c1063362e2f14e191acf90793a4954b19bc67143ef0288f3
+sha256 models/full/calibration.json: 49b18c35bf6f414f2f2d35e03961905dcafa78e4e266151307d7b831f4868c63
+sha256 src/crs/oot.py: 148dccfaaa59465c7b2a95aff4dd2c7132bfb758ae8e1061ec7c4d8bceea6d01
+sha256 src/crs/split.py: c12bfde524b164b7f0af71a02517c24fc2eaa9afb76304dd38664978f3026924
+sha256 src/crs/evaluate/metrics.py: 00f8f3172a9a5ace90d44a27281679378c6bf0fffae35e6b515adbcbf39254f7
+sha256 src/crs/models/calibrate.py: ad67a0b459866cf5f1ea7d3cc9b1c90ef66c1fa0646f5007a91d23b3791d3705
+sha256 src/crs/models/benchmark.py: 9701542e48db0ab18254bad73faec019d1c92bdeef0f9a96fe1b6cec3bfa4aec
+sha256 src/crs/models/scorecard.py: 6ffff9ae890aefeb560cf65300a2729229bb96f456d8b1e901c5e6a3b7e54819
+sha256 src/crs/business/cutoff.py: 15546d0918702df6dd8135a08896e5676d5d5bb68546d6cb77ab458d9a8fedfb
+sha256 src/crs/audit/leakage.py: 181e587c112a127e48958e327e9a0210d86445138ca912123d7f2cf628b28718
+S1 thử chấm OOT lúc 2026-12-11 16:07:14 (không đọc nhãn)
+S1 xong: sha256 data/interim/full/preds_oot_x.parquet: e2e3b92c8d204c0a2afd2c7707339a52a63d98760023cf10e4ebb6a0d3b6e3a0 (183,378 hồ sơ)
+S2 ghép nhãn lúc 2026-12-11 16:07:30: sha256 data/interim/full/preds_oot.parquet: 94543c0b71a615c2b28a3f3a37c8fa811767a0ba4d3515ad78b5e19ecb4d8f63
+evaluate lúc 2026-12-11 16:09:37: sha256 src/crs/oot.py: 148dccfaaa59465c7b2a95aff4dd2c7132bfb758ae8e1061ec7c4d8bceea6d01; sha256 reports/full/oot_report.md: 2335c3feabb630f69f998dccea1466790fe8692a954c2ac25b8882637af3890d
+khám phá sau lúc 2026-12-11 16:11:24: sha256 reports/full/oot_posthoc.md: 51ff0cc2422ac7b5397c1d32338db781d99a5a63e5c09b49e3e4297b113e5c8f
+khám phá sau lúc 2026-12-11 16:12:20: sha256 reports/full/oot_posthoc.md: 9adf3e710f8cec59821b86fa311a6634ec0a5e363e852c8b3fedcc74916f7a5a
+khám phá sau lúc 2026-12-11 16:13:42: sha256 reports/full/oot_posthoc.md: 9719de8d09669f14002abefb3542a1770529e75fec378400062ae1ed36db8e39

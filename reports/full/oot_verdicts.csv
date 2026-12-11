@@ -1,0 +1,9 @@
+mô hình,tiêu chí,giá trị,ngưỡng,kết quả
+scorecard,Gini (ràng buộc),0.6294044709398023,đạt ≥ 0.524; trượt < 0.465,đạt
+lgbm,Gini (ràng buộc),0.715150977944883,đạt ≥ 0.612; trượt < 0.544,đạt
+scorecard,Gini theo tháng (≥ 30 ca),không tháng nào dưới ngưỡng,< 0.436 → hạ 'đạt' thành 'vàng',đạt
+lgbm,Gini theo tháng (≥ 30 ca),không tháng nào dưới ngưỡng,< 0.510 → hạ 'đạt' thành 'vàng',đạt
+scorecard,Slope (ràng buộc),1.0461696034098689,"đạt [0,8; 1,2]; vàng [0,7; 1,3]",đạt
+lgbm,Slope (ràng buộc),1.0875799462607796,"đạt [0,8; 1,2]; vàng [0,7; 1,3]",đạt
+scorecard,TỔNG (xấu nhất),,,đạt
+lgbm,TỔNG (xấu nhất),,,đạt
