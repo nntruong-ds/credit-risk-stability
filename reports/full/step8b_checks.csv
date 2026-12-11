@@ -1,0 +1,20 @@
+#,check,value,rule,ok
+3,hash configs/scorecard_spec.json,e1bd045e8be9,khớp file khoá bản dev,True
+3,hash configs/benchmark_spec.yaml,0e9daf79024b,khớp file khoá bản dev,True
+3,hash configs/calibration_spec.yaml,e391399ee9da,khớp file khoá bản dev,True
+3,hash configs/oot_acceptance.yaml,8c7befda77a2,khớp file khoá bản dev,True
+3,hash configs/reason_groups.yaml,f5e099e1eb0b,khớp file khoá bản dev,True
+3,hash configs/leakage_rules.yaml,6e57e51a71b9,khớp file khoá bản dev,True
+3,hash configs/manual_review.yaml,3be7ba1001fe,khớp file khoá bản dev,True
+4,19 biến scorecard còn đủ,19,= 19,True
+4,mọi hệ số âm (cùng dấu bản dev),19/19,19/19,True
+4,Spearman điểm scorecard dev vs full (20% valid đã nhìn),0.9906,≥ 0.95,True
+5,"Gini full − dev, scorecard (paired, 20% valid)",+0.0051 (CI -0.000…+0.010),trong [-0.02; +0.03],True
+5,"Gini full − dev, lgbm (paired, 20% valid)",+0.0195 (CI +0.009…+0.029),trong [-0.02; +0.05],True
+6,"LightGBM − scorecard (valid full, CI theo tuần)",+0.0977 (CI +0.075…+0.111),cận dưới > 0,True
+6,best_iter LightGBM,679,< 5000,True
+7,slope valid scorecard,0.958,trong [0.8; 1.2],True
+7,slope valid lgbm,1.0,trong [0.8; 1.2],True
+8,mức neo tuần 0–74,3.2783% (dev 3.3284%),± 0.3 điểm %,True
+8,tỷ lệ duyệt valid,96.45% (dev 96.70%),± 3 điểm %,True
+8,điểm cut-off,541.5 (dev 541.5),± 10 điểm,True

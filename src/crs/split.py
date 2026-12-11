@@ -72,12 +72,17 @@ def write_splits(cfg: dict) -> pd.DataFrame:
     return summary
 
 
-def load(cfg: dict, split: str, columns: list[str] | None = None, allow_oot: bool = False) -> pd.DataFrame:
+def load(cfg: dict, split: str, columns: list[str] | None = None, allow_oot: bool = False,
+         week_range: tuple[int, int] | None = None, with_target: bool = True) -> pd.DataFrame:
     """Đọc một tập từ features.parquet, sẵn sàng cho mô hình.
 
     - Số → float32 (bằng nửa RAM của float64; đủ chính xác cho mô hình).
     - Chữ → pandas category với danh sách giá trị cố định từ categorical_map.json,
       để train / valid / OOT có cùng "bảng mã" danh mục.
+    - `week_range`: chỉ lấy một đoạn tuần BÊN TRONG tập (vd tuần 0–51 của train).
+    - `with_target=False`: KHÔNG đọc cột nhãn (Bước 9: chấm OOT trước, ghép nhãn sau đúng 1 lần).
+    Đọc theo lô 200.000 dòng, đổi kiểu từng lô (Bước 8b): bản cũ `.df()` dựng cả bảng float64 + chuỗi Python
+    trước khi đổi kiểu → đỉnh RAM ~12× kết quả (3,3 GB cho train mẫu 20%, ~15 GB cho bản full).
     """
     if split not in SPLITS:
         raise ValueError(f"split phải là một trong {SPLITS}")
@@ -85,23 +90,49 @@ def load(cfg: dict, split: str, columns: list[str] | None = None, allow_oot: boo
         raise OOTLockedError("OOT đang khoá — chỉ Bước 9 (`make oot`) được đọc. "
                              "Mọi lựa chọn (biến, tham số, cut-off) phải dựa trên train + valid.")
     lo, hi = weeks(cfg, split)
-    cols = "*" if columns is None else ", ".join(f'"{c}"' for c in dict.fromkeys(META + columns))
-    df = duckdb.sql(f"""
-        SELECT {cols} FROM read_parquet('{cfg["paths"]["features"]}')
-        WHERE WEEK_NUM BETWEEN {lo} AND {hi}
-        ORDER BY case_id
-    """).df()
+    if week_range is not None:
+        lo, hi = max(lo, int(week_range[0])), min(hi, int(week_range[1]))
+    path = cfg["paths"]["features"]
+    con = duckdb.connect()
+    con.execute(f"SET memory_limit = '{cfg['duckdb'].get('load_memory_limit', '2GB')}'")
+    con.execute("SET threads = 4")
+    schema = {n: t for n, t, *_ in con.execute(f"DESCRIBE SELECT * FROM read_parquet('{path}')").fetchall()}
+    feats = [c for c in (schema if columns is None else dict.fromkeys(columns)) if c not in META]
+    # Không ORDER BY: features.parquet đã ghi sẵn theo thứ tự case_id (build.write_sorted); DuckDB giữ thứ tự file
+    # (preserve_insertion_order mặc định). Sắp 1,2 triệu dòng × 300 cột ở bản full sẽ hết RAM. Kiểm lại ở cuối hàm.
+    where = f"FROM read_parquet('{path}') WHERE WEEK_NUM BETWEEN {lo} AND {hi}"
 
+    meta_cols = [c for c in META if with_target or c != "target"]
+    meta = con.execute(f"SELECT {', '.join(meta_cols)} {where}").df()   # vài cột nhỏ: giữ đúng kiểu như cũ
     kept = json.loads(Path(cfg["paths"]["categorical_map"]).read_text(encoding="utf-8"))
-    for c in df.columns:
-        if c in META:
-            continue
-        if df[c].dtype == object:
-            # dict.fromkeys bỏ trùng: vài cột gốc vốn đã có giá trị tên "OTHER"
-            df[c] = pd.Categorical(df[c], categories=list(dict.fromkeys(kept.get(c, []) + [OTHER])))
-        elif df[c].dtype == bool or pd.api.types.is_numeric_dtype(df[c]):
-            df[c] = df[c].astype(np.float32)
-    return df
+    # dict.fromkeys bỏ trùng: vài cột gốc vốn đã có giá trị tên "OTHER"
+    cats = {c: list(dict.fromkeys(kept.get(c, []) + [OTHER])) for c in feats if schema[c] == "VARCHAR"}
+    exprs = [f'"{c}"' if c in cats else f'CAST("{c}" AS DOUBLE) AS "{c}"' for c in feats]
+    parts = {c: [] for c in feats}
+    if feats:
+        reader = con.execute(f"SELECT {', '.join(exprs)} {where}").to_arrow_reader(200_000)
+        for batch in reader:
+            for i, c in enumerate(feats):
+                col = batch.column(i)
+                if c in cats:      # mã theo ĐÚNG thứ tự trong categorical_map (giá trị lạ → NaN, như cũ)
+                    parts[c].append(pd.Categorical(col.to_pandas(), categories=cats[c]).codes)
+                else:              # NULL → NaN, rồi float32
+                    parts[c].append(col.to_numpy(zero_copy_only=False).astype(np.float32))
+    con.close()
+
+    if not (np.diff(meta["case_id"].to_numpy()) > 0).all():
+        raise RuntimeError(f"{path} không sắp theo case_id — dựng lại feature (build.write_sorted)")
+    data = {c: meta[c].to_numpy() for c in meta_cols}
+    for c in feats:
+        chunks = parts.pop(c)
+        arr = np.concatenate(chunks) if chunks else np.array([], np.int8 if c in cats else np.float32)
+        data[c] = pd.Categorical.from_codes(arr, categories=cats[c]) if c in cats else arr
+    return pd.DataFrame(data, copy=False)       # copy=False: mỗi cột giữ mảng riêng, không chép thêm một lần
+
+
+def view(df: pd.DataFrame, cols: list[str]) -> pd.DataFrame:
+    """Bảng chỉ gồm `cols`, DÙNG CHUNG bộ nhớ với df (df[cols] sẽ chép cả bảng — 1,3 GB với train bản full)."""
+    return pd.DataFrame({c: df[c] for c in cols}, copy=False)
 
 
 def feature_columns(df: pd.DataFrame) -> list[str]:

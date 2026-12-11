@@ -21,10 +21,13 @@ import time
 from pathlib import Path
 
 import duckdb
+import pyarrow as pa
+import pyarrow.compute as pc
+import pyarrow.parquet as pq
 
 from crs.config import ROOT, load_config
 from crs.data.ingest import render_views_sql
-from crs.features.categorical import apply_sql, learn_categories
+from crs.features.categorical import OTHER, learn_categories
 
 SQL_DIR = ROOT / "sql"
 GEN_DIR = SQL_DIR / "generated"
@@ -117,17 +120,59 @@ def depth1_sql(con: duckdb.DuckDBPyConnection, table: str, prefix: str, chunk: s
     GROUP BY t.case_id"""
 
 
-def join_sql(parts: dict[str, Path]) -> str:
-    """Ghép d0 với từng bảng gộp depth 1 (đọc từ parquet trung gian)."""
+def join_sql(parts: dict[str, Path], chunk: str = "") -> str:
+    """Ghép d0 với từng bảng gộp depth 1 (đọc từ parquet trung gian). `chunk`: chỉ ghép một lô hồ sơ."""
     joins = "\n".join(f"    LEFT JOIN read_parquet('{path}') {name} USING (case_id)"
                       for name, path in parts.items() if name != "d0")
+    where = f"\n    WHERE {chunk}" if chunk else ""
     return f"""SELECT *
     FROM read_parquet('{parts["d0"]}') d0
-{joins}"""
+{joins}{where}"""
 
 
-def copy(con: duckdb.DuckDBPyConnection, query: str, path: Path) -> None:
-    con.execute(f"COPY ({query}) TO '{path}' (FORMAT parquet)")
+def copy(con: duckdb.DuckDBPyConnection, query: str, path: Path, row_group_size: int | None = None) -> None:
+    """Ghi kết quả query ra parquet. Bảng RỘNG (650 cột): mỗi luồng giữ cả một row group trong RAM khi ghi
+    (mặc định 122.880 dòng × 650 cột ≈ 0,6 GB/luồng) → truyền row_group_size nhỏ hơn."""
+    opts = f", ROW_GROUP_SIZE {row_group_size}" if row_group_size else ""
+    con.execute(f"COPY ({query}) TO '{path}' (FORMAT parquet{opts})")
+
+
+def map_rare(batch: pa.RecordBatch, kept: dict[str, list[str]]) -> pa.RecordBatch:
+    """Gộp nhóm hiếm trên một lô dòng (cùng quy tắc với categorical.apply_sql): NULL giữ NULL,
+    giá trị trong `kept` giữ nguyên, còn lại → OTHER."""
+    cols = []
+    for name, col in zip(batch.schema.names, batch.columns):
+        if name in kept:
+            col = col.cast(pa.string())
+            mapped = pc.if_else(pc.is_in(col, value_set=pa.array(kept[name], pa.string())), col, pa.scalar(OTHER))
+            col = pc.if_else(pc.is_valid(col), mapped, pa.scalar(None, pa.string()))
+        cols.append(col)
+    return pa.RecordBatch.from_arrays(cols, names=batch.schema.names)
+
+
+def write_sorted(con: duckdb.DuckDBPyConnection, table: str, kept: dict[str, list[str]], out: Path, k: int) -> None:
+    """Ghi bảng feature ra MỘT file parquet, sắp theo case_id, nhóm hiếm đã gộp — mà không xử lý cả bảng một lần.
+
+    Bản full (Bước 8b) hết RAM khi (1) ORDER BY 1,5 triệu dòng × 650 cột, (2) tính 83 biểu thức CASE … IN (…)
+    trong SQL. Cách làm: chia case_id thành k/4 KHOẢNG liên tiếp; mỗi khoảng DuckDB sắp (dữ liệu thô) rồi trả từng lô
+    100.000 dòng; pyarrow gộp nhóm hiếm và ghi nối tiếp vào một file.
+    """
+    n = max(k // 4, 1)
+    lo, hi = con.execute(f"SELECT min(case_id), max(case_id) FROM {table}").fetchone()
+    cuts = [lo + (hi - lo + 1) * i // n for i in range(n)] + [hi + 1]
+    writer = None
+    try:
+        for i in range(n):
+            reader = con.execute(f"SELECT * FROM {table} WHERE case_id >= {cuts[i]} AND case_id < {cuts[i + 1]} "
+                                 "ORDER BY case_id").to_arrow_reader(100_000)
+            for batch in reader:
+                batch = map_rare(batch, kept)
+                if writer is None:
+                    writer = pq.ParquetWriter(out, batch.schema)
+                writer.write_batch(batch)
+    finally:
+        if writer is not None:
+            writer.close()
 
 
 def build(cfg: dict, gen_dir: Path = GEN_DIR) -> Path:
@@ -164,11 +209,17 @@ def build(cfg: dict, gen_dir: Path = GEN_DIR) -> Path:
         print(f"  {table:<18} → agg_{prefix}: {time.time() - t0:.0f}s")
     (gen_dir / "20_agg_depth1.sql").write_text("\n".join(generated), encoding="utf-8")
 
-    # 3) ghép tất cả → 1 dòng / case_id
-    raw = interim / "feat_raw.parquet"
+    # 3) ghép tất cả → 1 dòng / case_id. Ghép THEO LÔ (lô i của d0 với part_i của từng bảng): bản full (Bước 8b)
+    #    hết RAM khi ghép 11 bảng × 1,5 triệu hồ sơ một lần. Kết quả giống hệt, chỉ chia việc nhỏ hơn.
+    raw_dir = interim / "feat_raw"
+    raw_dir.mkdir()
     (gen_dir / "90_feature_table.sql").write_text(
         join_sql({k: v.name for k, v in parts.items()}) + ";\n", encoding="utf-8")
-    copy(con, join_sql(parts), raw)
+    for i in range(k):
+        chunk_parts = {n: (v if n == "d0" else v.parent / f"part_{i:02d}.parquet") for n, v in parts.items()}
+        copy(con, join_sql(chunk_parts, f"d0.case_id % {k} = {i}"), raw_dir / f"part_{i:02d}.parquet")
+    raw = raw_dir / "*.parquet"
+    print(f"  ghép {k} lô: {time.time() - t0:.0f}s")
 
     # 4) cột chữ = biến danh mục → gộp nhóm hiếm (học trên train)
     con.execute(f"CREATE OR REPLACE VIEW feat_raw AS SELECT * FROM read_parquet('{raw}')")
@@ -176,11 +227,10 @@ def build(cfg: dict, gen_dir: Path = GEN_DIR) -> Path:
     cat_cols = [n for n, typ, *_ in schema if typ == "VARCHAR" and n not in META]
     kept = learn_categories(con, "feat_raw", cat_cols, cfg["split"]["train_weeks"],
                             cfg["categorical"]["min_count"])
-    select = [apply_sql(n, kept[n]) if n in kept else f'"{n}"' for n, *_ in schema]
 
     out = Path(cfg["paths"]["features"])
     out.parent.mkdir(parents=True, exist_ok=True)
-    copy(con, f"SELECT {', '.join(select)} FROM feat_raw ORDER BY case_id", out)
+    write_sorted(con, "feat_raw", kept, out, k)
     Path(cfg["paths"]["categorical_map"]).write_text(
         json.dumps(kept, ensure_ascii=False, indent=1), encoding="utf-8")
 

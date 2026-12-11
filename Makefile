@@ -1,9 +1,11 @@
 # Mỗi target = một bước trong kế hoạch. Target mới được thêm khi làm tới bước đó.
 PY   := .venv/bin/python
+SHELL := /bin/bash
+.SHELLFLAGS := -o pipefail -c
 COMP := home-credit-credit-risk-model-stability
 RAW  := data/raw
 
-.PHONY: setup download data features split smoke audit-a audit scorecard benchmark-train benchmark step8 v2 test
+.PHONY: setup download data features split smoke audit-a audit scorecard benchmark-train benchmark step8 v2 full oot-freeze oot test
 
 ## Bước 0: tạo môi trường đúng phiên bản đã pin
 setup:
@@ -70,6 +72,37 @@ v2: features audit-a
 	$(PY) -m crs.models.calibrate freeze
 	$(PY) -m crs.models.calibrate predict
 	$(PY) -m crs.models.calibrate calibrate
+
+## Bước 8b: chạy 1 lần trên 100% dữ liệu (decision log #28) — ~1–1,5 giờ, cần ~5 GB RAM trống.
+## Mỗi dòng ghi thời gian + đỉnh RAM vào data/interim/full/logs/. Có kiểm tra dừng → hỏng thì dừng, KHÔNG mở OOT.
+FULL := CRS_CONFIG=configs/config_full.yaml
+TIME := /usr/bin/time -v
+LOG  := data/interim/full/logs
+full:
+	$(FULL) $(PY) -m crs.fullrun seed
+	$(FULL) $(TIME) $(PY) -m crs.features.build 2>&1 | tee $(LOG)/1_features.log
+	$(FULL) $(PY) -m crs.fullrun check-data
+	$(FULL) $(PY) -m crs.fullrun phase-a
+	$(FULL) $(TIME) $(PY) -m crs.models.scorecard refit 2>&1 | tee $(LOG)/2_scorecard.log
+	$(FULL) $(TIME) $(PY) -m crs.models.benchmark train 2>&1 | tee $(LOG)/3_lgbm_train.log
+	$(FULL) $(TIME) $(PY) -m crs.models.benchmark score 2>&1 | tee $(LOG)/4_lgbm_score.log
+	$(FULL) $(PY) -m crs.models.calibrate freeze
+	$(FULL) $(TIME) $(PY) -m crs.models.calibrate predict 2>&1 | tee $(LOG)/5_predict.log
+	$(FULL) $(PY) -m crs.models.calibrate calibrate
+	$(FULL) $(PY) -m crs.fullrun report
+
+## Bước 9: LẦN ĐỌC OOT DUY NHẤT (decision log #31, configs/oot_analysis_plan.yaml). Phải commit code + kế hoạch TRƯỚC.
+## oot-freeze: khoá (cần git sạch) + parity (chấm lại valid phải trùng 8b). oot: S1 chấm không nhãn → S2 ghép nhãn 1 lần → đánh giá.
+oot-freeze:
+	$(FULL) $(PY) -m crs.oot freeze
+	$(FULL) $(PY) -m crs.oot parity
+oot:
+	$(FULL) $(TIME) $(PY) -m crs.oot score 2>&1 | tee $(LOG)/6_oot_score.log
+	$(FULL) $(PY) -m crs.oot join
+	$(FULL) $(PY) -m crs.oot evaluate
+## Chạy lại phần đánh giá (chỉ đọc parquet; sửa lỗi code phân tích) — mỗi lần ghi hash vào reports/full/oot_freeze.txt
+oot-evaluate:
+	$(FULL) $(PY) -m crs.oot evaluate
 
 test:
 	$(PY) -m pytest -q

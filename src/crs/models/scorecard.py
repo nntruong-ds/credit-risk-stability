@@ -29,7 +29,7 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import log_loss
 
 from crs.audit.leakage import apply_placeholder
-from crs.config import ROOT, load_config, set_seed
+from crs.config import ROOT, load_config, sample_note, set_seed
 from crs.evaluate.metrics import bootstrap_ci, by_period, gini, month_of, oe
 from crs.split import load
 
@@ -302,14 +302,16 @@ def run(cfg: dict, refit_frozen: bool = False) -> dict:
     sc, reports = cfg["scorecard"], Path(cfg["paths"]["reports"])
     audit = pd.read_csv(reports / "feature_audit.csv")
     feats, cats, placeholder = candidate_features(audit)
-    train = apply_placeholder(load(cfg, "train", columns=feats), placeholder)
 
     if refit_frozen:
         sel, freeze = frozen_selection(reports)
         missing = [f for f in sel["chosen"] if f not in feats]
         if missing:
             raise SystemExit(f"Biến trong spec không còn sau audit v2: {missing} — dừng, ghi decision log.")
+        feats = sel["chosen"]                      # chỉ đọc 19 biến (bản full: đỡ ~1,3 GB RAM)
+        train = apply_placeholder(load(cfg, "train", columns=feats), placeholder)
     else:
+        train = apply_placeholder(load(cfg, "train", columns=feats), placeholder)
         sel = select(cfg, train, feats, cats)
         freeze = freeze_spec(cfg, sel["chosen"], cats, reports)
 
@@ -323,7 +325,10 @@ def run(cfg: dict, refit_frozen: bool = False) -> dict:
     flips = valid_check(cfg, card, train, valid, final)
     flipped = flips.loc[flips["flip"], "feature"].tolist()
     used_valid_to_choose = False
-    if 1 <= len(flipped) <= 2:
+    # Bước 8b (decision log #28): 1–2 biến đảo chiều → GIỮ, công khai (bỏ biến = chọn lại trên valid); ≥ 3 → dừng
+    if sc.get("valid_flip_action") == "keep" and len(flipped) >= 3:
+        raise SystemExit(f"{len(flipped)} biến đảo chiều WoE trên valid: {flipped} — dừng (kiểm tra dừng #4), ghi decision log.")
+    if 1 <= len(flipped) <= 2 and sc.get("valid_flip_action", "drop") == "drop":
         final = [f for f in final if f not in flipped]
         card, more = fit_scorecard(train, y_tr, final, cats, sc)
         sign_drop.update(more)
@@ -352,7 +357,7 @@ def run(cfg: dict, refit_frozen: bool = False) -> dict:
         sel["log"].to_csv(reports / "scorecard_selection_log.csv", index=False)
         sel["curve"].to_csv(reports / "scorecard_curve.csv", index=False)
     points_table(card).to_csv(reports / "scorecard_table.csv", index=False)
-    models = ROOT / "models"
+    models = Path(cfg["paths"]["models"])
     models.mkdir(exist_ok=True)
     points_table(card).to_csv(models / "scorecard_table.csv", index=False)
     with (models / "scorecard.pkl").open("wb") as fh:
@@ -373,7 +378,7 @@ def write_report(cfg: dict, res: dict) -> Path:
     fmt_ci = lambda ci: f"{ci[0]:.3f}–{ci[1]:.3f}"
     lines = [
         "# Scorecard champion (Bước 6)", "",
-        f"Chạy lúc {datetime.now():%Y-%m-%d %H:%M}. Mẫu dev 20%. WoE + logistic (optbinning), "
+        f"Chạy lúc {datetime.now():%Y-%m-%d %H:%M}. {sample_note(cfg)}. WoE + logistic (optbinning), "
         f"PDO {sc['pdo']}, {sc['base_score']} điểm ≙ odds {sc['base_odds']}:1 (thang điểm, CHƯA phải PD đã hiệu chỉnh).", "",
         "## Spec khoá trước khi đọc valid", "", "```", res["freeze"].strip(), "```", "",
     ] + (["**Bản v2** (decision log #26): dữ liệu point-in-time; **không chọn lại biến** — waterfall và IV dưới đây "

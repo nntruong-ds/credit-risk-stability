@@ -1,0 +1,4 @@
+Spec scorecard chốt lúc 2026-12-08 17:24:17 — trước khi đọc valid
+sha256 scorecard_spec.json: e1bd045e8be96c916a0141c1f220310858aa744131301edbbd0d1d041579c0a3
+Học lại (v2, dữ liệu point-in-time) lúc 2026-12-10 18:00:48: spec giữ nguyên, hash khớp
+Học lại (v2, dữ liệu point-in-time) lúc 2026-12-11 11:49:26: spec giữ nguyên, hash khớp

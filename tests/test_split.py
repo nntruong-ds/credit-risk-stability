@@ -49,3 +49,33 @@ def test_same_category_codes_in_train_and_valid(cfg_split):
     train, valid = load(cfg_split, "train"), load(cfg_split, "valid")
     assert list(train["cat_0M"].cat.categories) == list(valid["cat_0M"].cat.categories)
     assert train["amount_0A"].dtype == np.float32
+
+
+def test_batched_loader_equals_reference(cfg_split):
+    """Loader theo lô (Bước 8b) phải cho ĐÚNG bảng như cách cũ: .df() rồi đổi kiểu cả bảng."""
+    import json
+    from pathlib import Path
+
+    import duckdb
+    import numpy as np
+    import pandas as pd
+
+    from crs.features.build import META
+    from crs.features.categorical import OTHER
+    from crs.split import load, weeks
+    cfg = cfg_split
+    lo, hi = weeks(cfg, "valid")
+    ref = duckdb.sql(f"SELECT * FROM read_parquet('{cfg['paths']['features']}') "
+                     f"WHERE WEEK_NUM BETWEEN {lo} AND {hi} ORDER BY case_id").df()
+    kept = json.loads(Path(cfg["paths"]["categorical_map"]).read_text(encoding="utf-8"))
+    for c in ref.columns:
+        if c in META:
+            continue
+        if ref[c].dtype == object:
+            ref[c] = pd.Categorical(ref[c], categories=list(dict.fromkeys(kept.get(c, []) + [OTHER])))
+        else:
+            ref[c] = ref[c].astype(np.float32)
+    new = load(cfg, "valid")
+    pd.testing.assert_frame_equal(ref, new[ref.columns], check_exact=True)
+    part = load(cfg, "train", week_range=(10, 20))
+    assert part["WEEK_NUM"].between(10, 20).all() and len(part) > 0

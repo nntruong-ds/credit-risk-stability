@@ -1,0 +1,14 @@
+{
+  "rows": {
+    "fit_0_51": 1065921,
+    "es_52_59": 153228,
+    "valid_60_74": 124132,
+    "oot_75_91": 183378,
+    "unique_case_id": 1526659,
+    "rows": 1526659
+  },
+  "n_join_dev": 305972,
+  "n_features_diff": 0,
+  "n_features_diff_float64": 10,
+  "n_values_diff_float64": 48
+}

@@ -9,6 +9,7 @@ Phương án chốt sau thảo luận 3 vai + red team (huong_dan_du_an_1.md, PH
 """
 from __future__ import annotations
 
+import gc
 import json
 import pickle
 import re
@@ -27,17 +28,18 @@ from catboost import CatBoostClassifier
 from sklearn.linear_model import LogisticRegression
 
 from crs.audit.leakage import apply_placeholder
-from crs.config import ROOT, load_config, set_seed
+from crs.config import ROOT, load_config, sample_note, set_seed
 from crs.evaluate.metrics import (bootstrap_ci, by_period, gini, gini_stability, month_of, oe, paired_diff_ci,
                                   week_paired_diff_ci)
 from crs.models.scorecard import reason_codes, sha256
-from crs.split import load
+from crs.split import load, view
 
 SPEC_PATH = ROOT / "configs" / "benchmark_spec.yaml"
 ACCEPT_PATH = ROOT / "configs" / "oot_acceptance.yaml"
 GROUPS_PATH = ROOT / "configs" / "reason_groups.yaml"
 SC_SPEC_PATH = ROOT / "configs" / "scorecard_spec.json"
-MODELS = ROOT / "models"
+_PATHS = load_config()["paths"]          # CRS_CONFIG=configs/config_full.yaml → models/full, reports/full
+MODELS, REPORTS = _PATHS["models"], _PATHS["reports"]
 GBMS = ("lgbm", "xgb", "catboost", "lgbm19")
 FILES = {"lgbm": "lgbm_0_59.txt", "xgb": "xgb_0_59.json", "catboost": "catboost_0_59.cbm", "lgbm19": "lgbm19_0_59.txt"}
 NA_CAT = "__NA__"
@@ -99,40 +101,50 @@ def _lgb_params(spec: dict) -> dict:
             "seed": c["seed"], "deterministic": True, "force_row_wise": True, "num_threads": c["threads"], "verbose": -1}
 
 
-def fit_model(name: str, spec: dict, Xf, yf, Xe, ye, Xa, ya, cats: list[str]):
-    """Early stopping (học Xf, dừng theo Xe) → số cây best_iter → học lại trên Xa với refit_rounds()."""
+def early_stop(name: str, spec: dict, Xf, yf, Xe, ye, cats: list[str]) -> tuple[int, np.ndarray]:
+    """Học trên Xf, dừng theo Xe (đuôi train) → (best_iter, dự báo trên Xe)."""
     c = spec["common"]
     if name.startswith("lgbm"):
-        p = _lgb_params(spec)
-        es = lgb.train(p, lgb.Dataset(Xf, yf), c["max_rounds"], valid_sets=[lgb.Dataset(Xe, ye)],
+        es = lgb.train(_lgb_params(spec), lgb.Dataset(Xf, yf), c["max_rounds"], valid_sets=[lgb.Dataset(Xe, ye)],
                        callbacks=[lgb.early_stopping(c["early_stopping_rounds"], verbose=False)])
-        best = es.best_iteration
-        p_es = es.predict(Xe, num_iteration=best)
-        n = refit_rounds(best, len(Xa), len(Xf))
-        return best, n, p_es, lgb.train(p, lgb.Dataset(Xa, ya), n)
+        return es.best_iteration, es.predict(Xe, num_iteration=es.best_iteration)
     if name == "xgb":
-        kw = dict(learning_rate=c["learning_rate"], max_depth=spec["xgb"]["max_depth"],
-                  min_child_weight=spec["xgb"]["min_child_weight"], tree_method=spec["xgb"]["tree_method"],
-                  max_cat_to_onehot=spec["xgb"]["max_cat_to_onehot"], enable_categorical=True,
-                  random_state=c["seed"], n_jobs=c["threads"], eval_metric="logloss")
-        es = xgb.XGBClassifier(n_estimators=c["max_rounds"], early_stopping_rounds=c["early_stopping_rounds"], **kw)
+        es = xgb.XGBClassifier(n_estimators=c["max_rounds"], early_stopping_rounds=c["early_stopping_rounds"], **_xgb_kw(spec))
         es.fit(Xf, yf, eval_set=[(Xe, ye)], verbose=False)
         best = es.best_iteration + 1                       # xgboost đánh số từ 0
-        p_es = es.predict_proba(Xe, iteration_range=(0, best))[:, 1]
-        n = refit_rounds(best, len(Xa), len(Xf))
-        return best, n, p_es, xgb.XGBClassifier(n_estimators=n, **kw).fit(Xa, ya, verbose=False)
+        return best, es.predict_proba(Xe, iteration_range=(0, best))[:, 1]
     if name == "catboost":
-        kw = dict(learning_rate=c["learning_rate"], depth=spec["catboost"]["depth"],
-                  l2_leaf_reg=spec["catboost"]["l2_leaf_reg"], random_seed=c["seed"],
-                  thread_count=c["threads"], cat_features=cats, verbose=False)
         es = CatBoostClassifier(iterations=c["max_rounds"], od_type="Iter", od_wait=c["early_stopping_rounds"],
-                                use_best_model=True, **kw)
+                                use_best_model=True, **_cb_kw(spec, cats))
         es.fit(to_catboost(Xf, cats), yf, eval_set=(to_catboost(Xe, cats), ye))
-        best = es.get_best_iteration() + 1
-        p_es = es.predict_proba(to_catboost(Xe, cats))[:, 1]
-        n = refit_rounds(best, len(Xa), len(Xf))
-        return best, n, p_es, CatBoostClassifier(iterations=n, **kw).fit(to_catboost(Xa, cats), ya)
+        return es.get_best_iteration() + 1, es.predict_proba(to_catboost(Xe, cats))[:, 1]
     raise ValueError(name)
+
+
+def refit(name: str, spec: dict, Xa, ya, cats: list[str], n: int):
+    """Học lại trên toàn bộ train với đúng n cây (n = refit_rounds(best_iter, …))."""
+    if name.startswith("lgbm"):
+        return lgb.train(_lgb_params(spec), lgb.Dataset(Xa, ya), n)
+    if name == "xgb":
+        return xgb.XGBClassifier(n_estimators=n, **_xgb_kw(spec)).fit(Xa, ya, verbose=False)
+    if name == "catboost":
+        return CatBoostClassifier(iterations=n, **_cb_kw(spec, cats)).fit(to_catboost(Xa, cats), ya)
+    raise ValueError(name)
+
+
+def _xgb_kw(spec: dict) -> dict:
+    c = spec["common"]
+    return dict(learning_rate=c["learning_rate"], max_depth=spec["xgb"]["max_depth"],
+                min_child_weight=spec["xgb"]["min_child_weight"], tree_method=spec["xgb"]["tree_method"],
+                max_cat_to_onehot=spec["xgb"]["max_cat_to_onehot"], enable_categorical=True,
+                random_state=c["seed"], n_jobs=c["threads"], eval_metric="logloss")
+
+
+def _cb_kw(spec: dict, cats: list[str]) -> dict:
+    c = spec["common"]
+    return dict(learning_rate=c["learning_rate"], depth=spec["catboost"]["depth"],
+                l2_leaf_reg=spec["catboost"]["l2_leaf_reg"], random_seed=c["seed"],
+                thread_count=c["threads"], cat_features=cats, verbose=False)
 
 
 def save_model(name: str, model) -> Path:
@@ -154,9 +166,9 @@ def load_model(name: str):
     return m
 
 
-def predict(name: str, model, X: pd.DataFrame, cats: list[str]) -> np.ndarray:
-    if name.startswith("lgbm"):
-        return model.predict(X)
+def predict(name: str, model, X: pd.DataFrame, cats: list[str], chunk: int = 200_000) -> np.ndarray:
+    if name.startswith("lgbm"):     # theo lô: LightGBM chép cả bảng sang numpy trước khi chấm
+        return np.concatenate([model.predict(X.iloc[i:i + chunk]) for i in range(0, max(len(X), 1), chunk)])
     if name == "catboost":
         return model.predict_proba(to_catboost(X, cats))[:, 1]
     return model.predict_proba(X)[:, 1]
@@ -183,7 +195,7 @@ def models_to_run(spec: dict | None = None) -> list[str]:
 
 
 def freeze_files() -> list[Path]:
-    return [ACCEPT_PATH, SPEC_PATH, GROUPS_PATH, SC_SPEC_PATH, ROOT / "reports" / "feature_audit.csv",
+    return [ACCEPT_PATH, SPEC_PATH, GROUPS_PATH, SC_SPEC_PATH, REPORTS / "feature_audit.csv",
             MODELS / "scorecard.pkl"] + [MODELS / FILES[m] for m in models_to_run()]
 
 
@@ -191,31 +203,43 @@ def train_phase(cfg: dict) -> dict:
     set_seed(cfg["seed"])
     spec = yaml.safe_load(SPEC_PATH.read_text(encoding="utf-8"))
     feats, cats, placeholder, sc_feats = _inputs(cfg)
-    train = apply_placeholder(load(cfg, "train", columns=feats), placeholder)
-    w, y = train["WEEK_NUM"].to_numpy(), train["target"].to_numpy().astype(int)
     (f0, f1), (e0, e1) = spec["windows"]["fit"], spec["windows"]["early_stop"]
-    fit, es = (w >= f0) & (w <= f1), (w >= e0) & (w <= e1)
+
+    def window(cols: list[str], weeks: tuple[int, int] | None):
+        """Đọc riêng từng cửa sổ tuần (Bước 8b: giữ cả train rồi cắt ra 3 bản sao thì hết RAM ở bản full)."""
+        d = apply_placeholder(load(cfg, "train", columns=cols, week_range=weeks), placeholder)
+        return d, view(d, cols), d["target"].to_numpy().astype(int)
 
     groups_cfg = yaml.safe_load(GROUPS_PATH.read_text(encoding="utf-8"))
     groups = group_of(feats, groups_cfg)
-    meta = {}
+    meta, sample = {}, None
     for name in models_to_run(spec):
         cols = sc_feats if name == "lgbm19" else feats
         cc = [c for c in cats if c in cols]
         t0 = time.time()
-        best, n, p_es, model = fit_model(name, spec, train.loc[fit, cols], y[fit], train.loc[es, cols], y[es],
-                                         train[cols], y, cc)
+        _, Xe, ye = window(cols, (e0, e1))
+        _, Xf, yf = window(cols, (f0, f1))
+        best, p_es = early_stop(name, spec, Xf, yf, Xe, ye, cc)
+        n_fit = len(Xf)
+        del Xf, _
+        gc.collect()
+        d, Xa, ya = window(cols, None)
+        n = refit_rounds(best, len(Xa), n_fit)
+        model = refit(name, spec, Xa, ya, cc, n)
         secs = time.time() - t0
         save_model(name, model)
-        p_all = predict(name, model, train[cols], cc)
+        p_all = predict(name, model, Xa, cc)
         meta[name] = {"features": cols, "categorical": cc, "best_iter": int(best), "n_trees": int(n),
-                      "fit_seconds": round(secs, 1), "gini_es_52_59": gini(y[es], p_es),
-                      "gini_fit_0_59": gini(y, p_all)}
+                      "fit_seconds": round(secs, 1), "gini_es_52_59": gini(ye, p_es),
+                      "gini_fit_0_59": gini(ya, p_all)}
+        if name == "lgbm":
+            sample = Xa.sample(20_000, random_state=cfg["seed"])
+        del d, Xa
+        gc.collect()
         print(f"{name}: best_iter {best} → {n} cây, {secs:.0f}s, Gini 52–59 {meta[name]['gini_es_52_59']:.3f}", flush=True)
 
     # Kiểm nhóm lý do TRƯỚC khi đọc valid: nhóm "khác" không được chiếm quá max_other_share tổng |đóng góp|
     lgbm = load_model("lgbm")
-    sample = train[feats].sample(20_000, random_state=cfg["seed"])
     contrib = pd.DataFrame(lgbm.predict(sample, pred_contrib=True)[:, :-1], columns=feats).abs().sum()
     other_share = float(contrib[[f for f in feats if groups[f] == "khac"]].sum() / contrib.sum())
     meta["_reason_groups"] = {"other_share_train": other_share, "max_other_share": groups_cfg["max_other_share"],
@@ -225,7 +249,7 @@ def train_phase(cfg: dict) -> dict:
 
     (MODELS / "benchmark_meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
     hashes = [f"sha256 {p.relative_to(ROOT)}: {sha256(p)}" for p in freeze_files()]
-    path = ROOT / "reports" / "benchmark_freeze.txt"
+    path = REPORTS / "benchmark_freeze.txt"
     if path.exists() and all(h in path.read_text(encoding="utf-8") for h in hashes):
         # Học lại ra đúng mô hình cũ (tất định) → GIỮ thời điểm khoá gốc
         with path.open("a", encoding="utf-8") as fh:
@@ -241,7 +265,7 @@ def train_phase(cfg: dict) -> dict:
 # Pha 2: score (đọc valid đúng 1 lần)
 # ---------------------------------------------------------------------------------------------
 def check_freeze() -> None:
-    text = (ROOT / "reports" / "benchmark_freeze.txt").read_text(encoding="utf-8")
+    text = (REPORTS / "benchmark_freeze.txt").read_text(encoding="utf-8")
     bad = [str(p.relative_to(ROOT)) for p in freeze_files() if f"{p.relative_to(ROOT)}: {sha256(p)}" not in text]
     if bad:
         raise SystemExit(f"File đã thay đổi sau khi khoá: {bad} — chạy lại pha train, không chấm valid.")
@@ -338,11 +362,11 @@ def cross_quintile(y: np.ndarray, preds: dict) -> pd.DataFrame:
 
 def write_report(cfg: dict, res: dict) -> Path:
     t, a, meta = res["table"], res["agree"], res["meta"]
-    freeze = (ROOT / "reports" / "benchmark_freeze.txt").read_text(encoding="utf-8").splitlines()[0]
+    freeze = (REPORTS / "benchmark_freeze.txt").read_text(encoding="utf-8").splitlines()[0]
     names = {"scorecard": "Scorecard (champion, 19 biến)", "lgbm": "LightGBM", "xgb": "XGBoost",
              "catboost": "CatBoost", "lgbm19": "LightGBM trên 19 biến scorecard (chẩn đoán)"}
     lines = ["# Bước 7 — Challenger + so sánh 4 mô hình", "",
-             f"Chạy lúc {datetime.now():%Y-%m-%d %H:%M}. Mẫu dev 20%. {freeze}. Mọi mô hình học cuối trên tuần 0–59 "
+             f"Chạy lúc {datetime.now():%Y-%m-%d %H:%M}. {sample_note(cfg)}. {freeze}. Mọi mô hình học cuối trên tuần 0–59 "
              "(GBM: early stopping 0–51 → 52–59, rồi học lại với số cây × n(0–59)/n(0–51)). So sánh **hệ thống với hệ thống**: "
              f"scorecard 19 biến, GBM {len(meta['lgbm']['features'])} biến.", "",
              "## Kết quả trên valid (tuần 60–74) — đọc 1 lần", "",
@@ -401,7 +425,7 @@ def main() -> None:
     phase = sys.argv[1] if len(sys.argv) > 1 else "train"
     if phase == "train":
         train_phase(cfg)
-        print((ROOT / "reports" / "benchmark_freeze.txt").read_text(encoding="utf-8"))
+        print((REPORTS / "benchmark_freeze.txt").read_text(encoding="utf-8"))
     elif phase == "score":
         print(write_report(cfg, score_phase(cfg)).read_text(encoding="utf-8"))
     else:

@@ -41,6 +41,7 @@ Dữ liệu Kaggle không nằm trong repo (`data/` bị `.gitignore`).
 - [x] Bước 7 — LightGBM challenger + so sánh 4 mô hình (valid v2: LightGBM 0,669 vs scorecard 0,581, chênh +0,088, CI theo tuần +0,061…+0,106; tiêu chí OOT khoá trước)
 - [x] Bước 8 — Calibration + cut-off theo lợi nhuận (neo mức 0–74 = 3,33%, chỉ dịch intercept; PD hoà vốn 13,3% ⇔ điểm ≥ 541,5; thang 8 hạng)
 - [x] Bước 8a — Rà soát trước OOT → **bản v2**: lọc point-in-time mọi bảng depth 1, bỏ 11 cột mô tả sự kiện sau quyết định, chạy lại Bước 5–8 không chọn lại gì (`make v2`; so sánh v1/v2 trong `reports/decision_log.md` #26–27, bản v1 ở `reports/v1/`)
+- [x] Bước 8b — Chạy 1 lần trên 100% dữ liệu (1,53 triệu hồ sơ; `make full`): ước lượng lại, không chọn lại; 8/8 kiểm tra dừng đạt. Valid full: scorecard 0,582 · LightGBM 0,680; trên 80% valid chưa từng nhìn: 0,581 · 0,677. Ngưỡng OOT điền sẵn và khoá (`reports/full/step8b_report.md`, `oot_ref.json`)
 - [ ] Bước 9 — Kiểm định OOT
 - [ ] Bước 10 — Monitoring PSI/CSI
 - [ ] Bước 11 — API /score

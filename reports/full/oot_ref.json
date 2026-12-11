@@ -1,0 +1,52 @@
+{
+  "definition": "ref = Gini của mô hình bản full trên 100% valid (tuần 60–74), tính 1 lần ở Bước 8b",
+  "computed_at": "2026-12-11 12:14:24",
+  "oot_acceptance_version": 2,
+  "models": {
+    "scorecard": {
+      "ref_gini_valid_full": 0.5818477864593428,
+      "pass_if_gini_ge": 0.5236630078134085,
+      "fail_if_gini_lt": 0.4654782291674742,
+      "monthly_amber_if_lt": 0.4363858398445071,
+      "fresh80": 0.5808048519904483,
+      "seen20": 0.5860063715601811
+    },
+    "lgbm": {
+      "ref_gini_valid_full": 0.6795745128649042,
+      "pass_if_gini_ge": 0.6116170615784138,
+      "fail_if_gini_lt": 0.5436596102919234,
+      "monthly_amber_if_lt": 0.5096808846486782,
+      "fresh80": 0.6772728451909684,
+      "seen20": 0.6888546914498597
+    }
+  },
+  "champion": "scorecard",
+  "challenger": "lgbm",
+  "cutoff": {
+    "pd_star": 0.13333333333333333,
+    "scorecard_score": 541.5436024980461,
+    "lgbm_pd": 0.18366377934358782,
+    "review_zone_pd": [
+      0.10128725332253077,
+      0.2105086194865677
+    ],
+    "approval_valid": 0.9644733026133471,
+    "rule": "score_scorecard >= scorecard_score"
+  },
+  "calibration": {
+    "scorecard": {
+      "method": "intercept",
+      "a": 0.014276472818017352,
+      "b": 1.0,
+      "slope_valid": 0.9584645828306972,
+      "anchor": 0.032783163016524466
+    },
+    "lgbm": {
+      "method": "intercept",
+      "a": -0.004241869137425658,
+      "b": 1.0,
+      "slope_valid": 0.9999660294486328,
+      "anchor": 0.032783163016524466
+    }
+  }
+}

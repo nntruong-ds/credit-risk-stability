@@ -23,7 +23,7 @@ import yaml
 from sklearn.metrics import roc_auc_score
 
 from crs.audit.rules import RULES_PATH, sha256
-from crs.config import ROOT, load_config, set_seed
+from crs.config import ROOT, load_config, sample_note, set_seed
 from crs.evaluate.metrics import bootstrap_ci, gini, paired_diff_ci
 from crs.features.build import META
 from crs.split import load
@@ -231,7 +231,7 @@ def write_report(cfg: dict, res: dict) -> Path:
     b3, b4 = res["b3"], res["b4"]
     lines = [
         "# Leakage audit (Bước 5)", "",
-        f"Chạy lúc {datetime.now():%Y-%m-%d %H:%M}. Mẫu dev 20%. Quy tắc: `configs/leakage_rules.yaml`. "
+        f"Chạy lúc {datetime.now():%Y-%m-%d %H:%M}. {sample_note(cfg)}. Quy tắc: `configs/leakage_rules.yaml`. "
         f"Bootstrap {res['n_boot']} lần.", "",
         "## Bằng chứng chốt quy tắc trước khi nhìn nhãn", "", "```", freeze, "```", "",
         "## Waterfall số feature", "", "| Sau quy tắc | Số feature |", "|---|---:|",

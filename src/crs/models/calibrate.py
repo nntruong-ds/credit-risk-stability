@@ -9,6 +9,7 @@ Phương án chốt sau thảo luận 3 vai + red team (huong_dan_du_an_1.md, PH
 """
 from __future__ import annotations
 
+import gc
 import json
 import os
 import pickle
@@ -29,16 +30,16 @@ import matplotlib.pyplot as plt  # noqa: E402
 from crs.audit.leakage import apply_placeholder  # noqa: E402
 from crs.business.cutoff import (breakeven_pd, logit, pd_at_approval, pd_to_score,  # noqa: E402
                                  profit_curve, profit_grid, review_zone)
-from crs.config import ROOT, load_config  # noqa: E402
+from crs.config import ROOT, config_path, load_config, sample_note  # noqa: E402
 from crs.evaluate.metrics import gini, oe  # noqa: E402
 from crs.models.benchmark import calibration_slope, freeze_files as step7_files, load_model, predict  # noqa: E402
 from crs.models.scorecard import sha256  # noqa: E402
-from crs.split import load  # noqa: E402
+from crs.split import load, view  # noqa: E402
 
 SPEC_PATH = ROOT / "configs" / "calibration_spec.yaml"
-FREEZE = ROOT / "reports" / "step8_freeze.txt"
-PREDS = ROOT / "data" / "interim" / "preds_0_74.parquet"
-MODELS = ROOT / "models"
+_PATHS = load_config()["paths"]          # CRS_CONFIG=configs/config_full.yaml → thư mục bản full
+REPORTS, MODELS, PREDS = _PATHS["reports"], _PATHS["models"], _PATHS["preds"]
+FREEZE = REPORTS / "step8_freeze.txt"
 
 
 # ---------------------------------------------------------------------------------------------
@@ -133,7 +134,7 @@ def reliability(y, p, n_bins: int = 10) -> pd.DataFrame:
 # Pha 1: freeze  ·  Pha 2: predict (đọc valid)  ·  Pha 3: calibrate (chỉ đọc parquet)
 # ---------------------------------------------------------------------------------------------
 def frozen_files() -> list[Path]:
-    return [SPEC_PATH, ROOT / "configs" / "config.yaml", ROOT / "reports" / "benchmark_freeze.txt"] + step7_files()
+    return [SPEC_PATH, config_path().resolve(), REPORTS / "benchmark_freeze.txt"] + step7_files()
 
 
 def freeze() -> str:
@@ -161,7 +162,7 @@ def predict_phase(cfg: dict) -> Path:
     if PREDS.exists() and os.environ.get("FORCE") != "1":
         raise SystemExit(f"{PREDS.name} đã có — mỗi lần tạo lại là một lần đọc valid. Dùng FORCE=1 và ghi valid_usage_log.")
     meta = json.loads((MODELS / "benchmark_meta.json").read_text(encoding="utf-8"))
-    audit = pd.read_csv(ROOT / "reports" / "feature_audit.csv")
+    audit = pd.read_csv(REPORTS / "feature_audit.csv")
     ph = audit.loc[audit["placeholder_to_nan"], "feature"].tolist()
     with (MODELS / "scorecard.pkl").open("rb") as fh:
         card = pickle.load(fh)
@@ -175,7 +176,9 @@ def predict_phase(cfg: dict) -> Path:
             "case_id": d["case_id"], "WEEK_NUM": d["WEEK_NUM"], "date_decision": d["date_decision"], "split": split,
             "target": d["target"].astype(int), "ead": d["credamount_770A"],
             "p_scorecard": card.predict_proba(d[sc_feats])[:, 1], "score_scorecard": card.score(d[sc_feats]),
-            "p_lgbm": predict("lgbm", lgbm, d[meta["lgbm"]["features"]], meta["lgbm"]["categorical"])}))
+            "p_lgbm": predict("lgbm", lgbm, view(d, meta["lgbm"]["features"]), meta["lgbm"]["categorical"])}))
+        del d
+        gc.collect()
     out = pd.concat(parts, ignore_index=True)
     PREDS.parent.mkdir(parents=True, exist_ok=True)
     out.to_parquet(PREDS, index=False)
@@ -217,7 +220,10 @@ def calibrate_phase(cfg: dict) -> dict:
     tr = df[df["split"] == "train"].reset_index(drop=True)
 
     # ---- thang hạng (chung), kiểm tỷ trọng trên PD valid của scorecard (chỉ X)
-    edges, merge_log = merge_small_grades(spec["master_scale_edges"], va["pd_scorecard"], spec["grade_share"]["min"])
+    if cfg.get("full_run", {}).get("merge_small_grades", True):
+        edges, merge_log = merge_small_grades(spec["master_scale_edges"], va["pd_scorecard"], spec["grade_share"]["min"])
+    else:       # Bước 8b (#28): mốc thang hạng đã khoá từ bản dev → không gộp lại, chỉ báo cáo tỷ trọng
+        edges, merge_log = list(spec["master_scale_edges"]), []
     grades = {(m, s): grade_table(d["target"], d[f"pd_{m}"], edges) for m in spec["models"] for s, d in (("train", tr), ("valid", va))}
     big = spec["grade_share"]["max"]
     too_big = {m: grades[(m, "valid")].loc[lambda t: t["share"] > big, "grade"].tolist() for m in spec["models"]}
@@ -256,7 +262,7 @@ def calibrate_phase(cfg: dict) -> dict:
            "economics": {"base_margin": eco["base_margin"], "base_lgd": eco["base_lgd"]}}
     (MODELS / "calibration.json").write_text(json.dumps(out, ensure_ascii=False, indent=2, default=float), encoding="utf-8")
     with FREEZE.open("a", encoding="utf-8") as fh:
-        fh.write(f"sha256 models/calibration.json: {sha256(MODELS / 'calibration.json')}  (tạo lúc {datetime.now():%Y-%m-%d %H:%M:%S})\n")
+        fh.write(f"sha256 {(MODELS / 'calibration.json').relative_to(ROOT)}: {sha256(MODELS / 'calibration.json')}  (tạo lúc {datetime.now():%Y-%m-%d %H:%M:%S})\n")
 
     reports = Path(cfg["paths"]["reports"])
     pd.concat([g.assign(model=m, split=s) for (m, s), g in grades.items()]).to_csv(reports / "master_scale.csv", index=False)
@@ -312,7 +318,7 @@ def plot_profit(curve: pd.DataFrame, pd_star: float, rate: float, path: Path) ->
 def write_report(cfg: dict, res: dict) -> Path:
     cal, cut, eco = res["calibration"], res["cutoff"], res["economics"]
     lines = ["# Bước 8 — Hiệu chỉnh PD, thang hạng, cut-off", "",
-             f"Chạy lúc {datetime.now():%Y-%m-%d %H:%M}. Mẫu dev 20%. "
+             f"Chạy lúc {datetime.now():%Y-%m-%d %H:%M}. {sample_note(cfg)}. "
              + FREEZE.read_text(encoding="utf-8").splitlines()[0] + ".", "",
              "## 1. Hiệu chỉnh (hình dạng đo trên valid, mức neo bình quân tuần 0–74)", "",
              "| Mô hình | Slope valid (CI 95%) | Cách hiệu chỉnh | a | b | Mức neo | Gini trước → sau | O/E valid trước → sau | O/E train sau |",

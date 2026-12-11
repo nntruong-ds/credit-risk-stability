@@ -77,6 +77,7 @@ def test_score_phase_refuses_when_frozen_file_changed(tmp_path, monkeypatch):
     fake.write_text("a: 1", encoding="utf-8")
     monkeypatch.setattr(b, "freeze_files", lambda: [fake])
     monkeypatch.setattr(b, "ROOT", tmp_path)
+    monkeypatch.setattr(b, "REPORTS", tmp_path / "reports")
     (tmp_path / "reports").mkdir()
     (tmp_path / "reports" / "benchmark_freeze.txt").write_text(f"sha256 x.yaml: {b.sha256(fake)}\n", encoding="utf-8")
     b.check_freeze()                                                        # khớp → không lỗi

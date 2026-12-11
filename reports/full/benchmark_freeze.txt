@@ -1,0 +1,9 @@
+Bước 7 khoá lúc 2026-12-11 12:02:30 — trước khi đọc valid (v2 point-in-time, lần đọc valid #14)
+sha256 configs/oot_acceptance.yaml: 8c7befda77a2c3aaef7ca0062889ec765c9cefe8fcb3dbe802e828f4cfb741d7
+sha256 configs/benchmark_spec.yaml: 0e9daf79024b88fb84c5c9b83c6cf0a1863c693875aac59dd22180593601f20d
+sha256 configs/reason_groups.yaml: f5e099e1eb0ba348aca8b154af3befd21e9cc8606b4a872674c02e5582e3f9d4
+sha256 configs/scorecard_spec.json: e1bd045e8be96c916a0141c1f220310858aa744131301edbbd0d1d041579c0a3
+sha256 reports/full/feature_audit.csv: 97af1e31dd395304ed3564a27e454b31da0f0e54da1365f09859337539b8c95d
+sha256 models/full/scorecard.pkl: d4beadfb0ae35aec9077b1d0cf09e2a765a80766de86651f29c2f940168939cb
+sha256 models/full/lgbm_0_59.txt: 8c20469d2a6a78a78af94dc936eb4b6dc3e0bd2ebb01c697d32815b19a89f79d
+sha256 models/full/lgbm19_0_59.txt: 89449ea89b459dc91621b388f618189790c58bfc92c07a38b9cc7da3e91ddaa0
